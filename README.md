@@ -1,0 +1,17 @@
+# Le Relais (téléphone)
+
+« Tous vos échanges, un seul Relais » : Messenger, WhatsApp, Discord, Vox et Arca dans une seule appli Android, avec la DA Onyx & Or d'Aegis, Vox et Arca (verre fumé, interrupteur clair/sombre).
+
+- **Boîte commune** : Groupes, Favoris, puis chaque messagerie ; catégories repliables avec badges ; appui long = aperçu sans « vu ».
+- **Notifications** : Le Relais lit les notifs des applis officielles. Mode « Remplacer » : il retire la notif d'origine et affiche la sienne (zéro doublon).
+- **Conversation** : messages reçus + réponse rapide ; « Discussion complète » ouvre le client web officiel (WhatsApp Web, Messenger, Discord) dans l'appli.
+- **Ajouter à l'agenda** : proposition tirée des derniers messages, modifiable, écrite dans Google Agenda.
+
+L'APK est compilé par GitHub Actions à chaque modification et publié dans les *Releases*.
+
+## À faire (idées en attente)
+- Lectures faites ailleurs (PC…) suivies aussi en mode « Remplacer les notifs ».
+- Vox et Arca : intégration complète (historique, pièces jointes) au lieu de passer par leurs notifs.
+- Garder les clients web chargés en arrière-plan (ouverture instantanée) et affiner leur affichage sur téléphone.
+- Brouillons conservés, historique des aperçus, verrouillage par empreinte.
+- Ajouter à l'agenda : rappel par défaut.
