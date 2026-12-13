@@ -7,7 +7,9 @@
 - **Conversation** : messages reçus + réponse rapide ; « Discussion complète » ouvre le client web officiel (WhatsApp Web, Messenger, Discord) dans l'appli.
 - **Ajouter à l'agenda** : proposition tirée des derniers messages, modifiable, écrite dans Google Agenda.
 - **Pièces jointes** : dans la discussion complète, galerie, fichiers et « Prendre une photo » ; micro et caméra autorisés pour le client web (messages vocaux).
-- **Lectures faites ailleurs (essai)** : en mode « Remplacer », les notifs d'origine sont mises en sommeil 3 min au lieu d'être supprimées ; si elles ne reviennent pas, le message a été lu ailleurs.
+- **Synchro lu/non lu en continu** : les clients web Messenger, WhatsApp et Discord tournent en coulisse (notification « Le Relais actif ») ; ce qui est lu ailleurs perd son alerte ici.
+- **Journal de diagnostic** : Réglages › Diagnostic.
+- **Lectures de Vox et Arca (essai)** : en mode « Remplacer », les notifs d'origine sont mises en sommeil 3 min au lieu d'être supprimées ; si elles ne reviennent pas, le message a été lu ailleurs.
 - **Photos de profil** : récupérées dans les notifications (contact, groupe, participants), affichées à la place de l'initiale.
 
 L'APK est compilé par GitHub Actions à chaque modification et publié dans les *Releases*.

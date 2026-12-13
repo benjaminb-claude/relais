@@ -18,6 +18,7 @@ sealed class Screen {
     data class Conversation(val id: String) : Screen()
     data class Web(val svc: Svc) : Screen()
     data object Settings : Screen()
+    data object Journal : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Prefs.load(this); Store.load(this)
         handle(intent)
+        SyncService.start(this)
         setContent {
             RelaisTheme {
                 BackHandler(enabled = stack.value.size > 1) { back() }
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
                     is Screen.Conversation -> ConversationScreen(this, s.id)
                     is Screen.Web -> WebScreen(this, s.svc)
                     Screen.Settings -> SettingsScreen(this)
+                    Screen.Journal -> be.nim.relais.ui.JournalScreen(this)
                 }
             }
         }

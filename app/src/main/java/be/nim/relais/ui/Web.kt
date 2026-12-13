@@ -199,7 +199,10 @@ fun WebScreen(act: MainActivity, svc: Svc) {
         }
     }
     DisposableEffect(web) {
+        // Un seul client web à la fois par messagerie (WhatsApp Web refuse deux fenêtres ouvertes)
+        be.nim.relais.SyncService.instance?.pause(svc)
         onDispose {
+            be.nim.relais.SyncService.instance?.resume(svc)
             CookieManager.getInstance().flush()
             web.stopLoading(); web.destroy()
         }

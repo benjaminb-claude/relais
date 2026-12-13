@@ -51,6 +51,7 @@ fun SettingsScreen(act: MainActivity) {
     val replace by Prefs.replace.collectAsState()
     val firefox by Prefs.firefox.collectAsState()
     val syncReads by Prefs.syncReads.collectAsState()
+    val webSync by Prefs.webSync.collectAsState()
     val levels by Prefs.levels.collectAsState()
 
     Box(Modifier.fillMaxSize().ambient(p)) {
@@ -98,14 +99,23 @@ fun SettingsScreen(act: MainActivity) {
                 Title("Synchronisation")
                 GlassCard {
                     Opt(
+                        "Synchro par les clients web (en continu)",
+                        "Messenger, WhatsApp et Discord tournent en coulisse : lu sur le PC ou ailleurs = alerte retirée ici, en une minute environ. Connecte-toi d'abord à chaque client web (Messageries, ci-dessus).",
+                        onClick = {
+                            val v = !webSync
+                            Prefs.setWebSync(v)
+                            if (v) be.nim.relais.SyncService.start(ctx) else be.nim.relais.SyncService.stop(ctx)
+                        }
+                    ) { Toggle(webSync) }
+                    Opt(
                         "Remplacer les notifs officielles",
                         if (replace) "Le Relais retire la notif d'origine et affiche la sienne : jamais de doublon."
                         else "Les notifs restent celles des applis officielles ; Le Relais suit leur état (lu ailleurs = lu ici).",
                         onClick = { Prefs.setReplace(!replace) }
                     ) { Toggle(replace) }
                     if (replace) Opt(
-                        "Suivre les lectures faites ailleurs (essai)",
-                        "Lu sur le PC ou dans l'appli officielle = lu ici, en 3 à 4 minutes. Rends d'abord les applis officielles muettes (ci-dessous).",
+                        "Suivre les lectures de Vox et Arca (essai)",
+                        "Pour les messageries sans client web : notif d'origine mise en sommeil, lu ailleurs = lu ici en 3 à 4 minutes.",
                         onClick = { Prefs.setSyncReads(!syncReads) }
                     ) { Toggle(syncReads) }
                     Opt("Archiver retire l'alerte", "Sans marquer le message comme lu chez l'expéditeur", last = true) { Toggle(true) }
@@ -114,7 +124,7 @@ fun SettingsScreen(act: MainActivity) {
                     Title("Applis officielles muettes")
                     GlassCard {
                         Text(
-                            "Pour suivre les lectures, Le Relais garde les notifs d'origine en sommeil au lieu de les supprimer. Elles réapparaissent un instant toutes les 3 minutes : règle chaque appli sur « Silencieux » (ou coupe le son et les fenêtres contextuelles) pour ne rien entendre.",
+                            "Pour Vox et Arca, Le Relais garde leurs notifs en sommeil au lieu de les supprimer ; elles réapparaissent un instant toutes les 3 minutes. Règle les applis sur « Silencieux » pour ne rien entendre : c'est Le Relais qui te prévient.",
                             Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fontSize = 12.sp, color = p.muted
                         )
                         Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
@@ -132,6 +142,12 @@ fun SettingsScreen(act: MainActivity) {
                 Title("Liens")
                 GlassCard {
                     Opt("Ouvrir dans Firefox", "Les liens reçus s'ouvrent dans Firefox s'il est installé", last = true, onClick = { Prefs.setFirefox(!firefox) }) { Toggle(firefox) }
+                }
+                Title("Diagnostic")
+                GlassCard {
+                    Opt("Journal de diagnostic", "Ce que Le Relais reçoit et fait : notifs, photos, synchro", last = true, onClick = { act.go(Screen.Journal) }) {
+                        LineIcon(Ic.chevR, p.muted, 18.dp)
+                    }
                 }
                 Text("Le Relais ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth().padding(16.dp), fontSize = 11.5.sp, color = p.muted)
             }

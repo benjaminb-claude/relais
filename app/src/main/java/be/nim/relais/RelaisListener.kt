@@ -25,6 +25,8 @@ class RelaisListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        Journal.log("Notifs", "accès aux notifications connecté")
+        SyncService.start(this)
         try {
             activeNotifications?.forEach { handle(it, initial = true) }
         } catch (_: Exception) {
@@ -95,14 +97,18 @@ class RelaisListener : NotificationListenerService() {
             val large = n.getLargeIcon()?.loadDrawable(this)
             if (large != null) Avatars.save(this, id, large)
             else if (!isGroup) people.firstOrNull()?.icon?.loadDrawable(this)?.let { Avatars.save(this, id, it) }
-        } catch (_: Exception) {
+            if (!initial) Journal.log(svc.label, "notif « $title » : ${msgs.size} msg, photo conversation ${if (large != null) "oui" else "non"}, photos participants ${people.count { it.icon != null }}/${people.size}")
+        } catch (e: Exception) {
+            Journal.log(svc.label, "photo illisible : ${e.message}")
         }
 
         val added = Store.ingest(id, svc, title, isGroup, msgs)
 
         if (Prefs.replace.value) {
             val stillUnread = (Store.get(id)?.unread ?: 0) > 0
-            hideOriginal(sbn.key, id, keepWatching = stillUnread)
+            // Messageries suivies par leur client web : la synchro passe par là, pas besoin de sommeil
+            val webWatched = svc.webUrl != null && Prefs.webSync.value
+            hideOriginal(sbn.key, id, keepWatching = stillUnread && !webWatched, svc = svc)
             if (added > 0 && !initial) Store.get(id)?.let { Notifier.show(this, it) }
             else if (initial) Store.get(id)?.takeIf { it.unread > 0 }?.let { Notifier.show(this, it, silent = true) }
         }
@@ -114,6 +120,7 @@ class RelaisListener : NotificationListenerService() {
             if (selfCancelled.remove(sbn.key)) return
             val id = Store.idForKey(sbn.key) ?: return
             Store.live[id]?.key = null
+            Journal.log("Notifs", "notif d'origine retirée par ${sbn.packageName} (raison $reason)")
             when (reason) {
                 // L'appli d'origine retire sa notif : le message a été lu ailleurs (PC, appli, autre appareil)
                 REASON_APP_CANCEL, REASON_APP_CANCEL_ALL, REASON_GROUP_SUMMARY_CANCELED, REASON_CLICK -> {
@@ -133,7 +140,7 @@ class RelaisListener : NotificationListenerService() {
      * d'une suppression. Android la ressort à la fin du sommeil tant qu'elle existe encore ; si l'appli
      * d'origine l'a retirée entre-temps (message lu sur le PC, etc.), elle ne revient pas → lu ailleurs.
      */
-    private fun hideOriginal(key: String, id: String, keepWatching: Boolean) {
+    private fun hideOriginal(key: String, id: String, keepWatching: Boolean, svc: Svc) {
         selfCancelled += key
         if (!Prefs.syncReads.value || !keepWatching) {
             lastSeen.remove(key)
@@ -144,7 +151,9 @@ class RelaisListener : NotificationListenerService() {
         lastSeen[key] = now
         try {
             snoozeNotification(key, SNOOZE_MS)
-        } catch (_: Exception) {
+            Journal.log(svc.label, "notif d'origine mise en sommeil (suivi des lectures)")
+        } catch (e: Exception) {
+            Journal.log(svc.label, "mise en sommeil refusée : ${e.message}")
             try { cancelNotification(key) } catch (_: Exception) {}
             return
         }
@@ -159,6 +168,7 @@ class RelaisListener : NotificationListenerService() {
         if ((Store.get(id)?.unread ?: 0) > 0) {
             Store.markRead(id)
             Notifier.cancel(this, id)
+            Journal.log("Notifs", "notif d'origine retirée pendant le sommeil : lu ailleurs")
         }
     }
 
@@ -201,6 +211,13 @@ class RelaisListener : NotificationListenerService() {
             val live = Store.live[id]
             try { live?.markRead?.actionIntent?.send() } catch (_: Exception) {}
             live?.key?.let { k -> instance?.cancelOriginal(k) }
+            Store.markRead(id)
+            Notifier.cancel(ctx, id)
+        }
+
+        /** Lu ailleurs (constaté par la synchro web) : alerte retirée, notif d'origine aussi. */
+        fun readElsewhere(ctx: Context, id: String) {
+            Store.live[id]?.key?.let { k -> instance?.cancelOriginal(k) }
             Store.markRead(id)
             Notifier.cancel(ctx, id)
         }
