@@ -62,7 +62,8 @@ object Store {
                     o.optInt("unread"), o.optLong("last"), o.optBoolean("star"), o.optBoolean("pin")
                 )
             }
-            convs.value = out
+            // Nettoyage : fausses conversations créées par les notifs techniques de Messenger
+            convs.value = out.filter { !it.title.startsWith("Bulles de discussion", true) }
         } catch (_: Exception) {
         }
     }

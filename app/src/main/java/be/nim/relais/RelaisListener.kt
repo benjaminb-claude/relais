@@ -50,6 +50,10 @@ class RelaisListener : NotificationListenerService() {
         val ex = n.extras ?: return
 
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+        // Notifs techniques des applis (ex. « Bulles de discussion activées » de Messenger) : pas des messages
+        val rawTitle = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        if (rawTitle.startsWith("Bulles de discussion", true) || rawTitle.startsWith("Chat heads", true) || rawTitle.startsWith("Bubbles", true)) return
+        if (svc == Svc.MESSENGER && style == null && n.category != Notification.CATEGORY_MESSAGE) return
         val title: String
         val isGroup: Boolean
         val msgs: List<Msg>
