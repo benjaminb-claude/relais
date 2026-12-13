@@ -143,16 +143,26 @@ fun HomeScreen(act: MainActivity) {
     Box(Modifier.fillMaxSize().ambient(p).blur(blurR)) {
         Column(Modifier.fillMaxSize()) {
             TopGlassBar(act) { scope.launch { drawer.open() } }
-            // Pastilles : « Nouveaux » puis chaque messagerie
+            // Titre de la vue choisie dans le volet latéral
+            val viewTitle = when {
+                filter != null -> filter!!.label
+                only == "groups" -> "Groupes"
+                only == "favs" -> "Favoris"
+                else -> "Nouveaux"
+            }
+            val viewCount = when {
+                filter != null -> convs.count { it.svc == filter && it.unread > 0 }
+                only == "groups" -> convs.count { it.pinnedGroup && it.unread > 0 }
+                only == "favs" -> convs.count { it.starred && !it.pinnedGroup && it.unread > 0 }
+                else -> newCount
+            }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Chip("Nouveaux" + if (newCount > 0) " · $newCount" else "", null, filter == null && only == null) { filter = null; only = null }
-                Svc.entries.forEach { s ->
-                    val n = convs.count { it.svc == s && it.unread > 0 }
-                    Chip(s.label + if (n > 0) " · $n" else "", s.c, filter == s) { filter = if (filter == s) null else s; only = null }
-                }
+                filter?.let { Box(Modifier.size(10.dp).clip(CircleShape).background(it.c)) }
+                Text(viewTitle.uppercase(), fontFamily = Cinzel, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 2.sp, color = p.gold)
+                if (viewCount > 0) Badge(viewCount)
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
                 if (!listenerOn || !notifOk) item {
