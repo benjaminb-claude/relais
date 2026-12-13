@@ -70,7 +70,6 @@ private fun hostOk(svc: Svc, url: Uri): Boolean {
 
 /** Retouches d'affichage pour que les clients web soient lisibles sur un écran de téléphone. */
 private fun fitCss(svc: Svc): String = when (svc) {
-    Svc.WHATSAPP -> "html,body{min-width:0!important} #app>div>div{min-width:0!important}"
     else -> ""
 }
 
@@ -148,7 +147,7 @@ fun WebScreen(act: MainActivity, svc: Svc) {
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
             settings.mediaPlaybackRequiresUserGesture = false
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(android.graphics.Color.rgb(17, 17, 17))
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val u = request.url
@@ -159,9 +158,19 @@ fun WebScreen(act: MainActivity, svc: Svc) {
                     try { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
                     return true
                 }
-                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
+                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                    loading = true
+                    be.nim.relais.Journal.log(svc.label + " · écran", "chargement : $url")
+                }
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                    be.nim.relais.WebDiag.error(svc.label + " · écran", request, "${error.errorCode} ${error.description}")
+                }
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                    be.nim.relais.WebDiag.error(svc.label + " · écran", request, "HTTP ${response.statusCode}")
+                }
                 override fun onPageFinished(view: WebView, url: String?) {
                     loading = false
+                    view.postDelayed({ be.nim.relais.WebDiag.logState(svc.label + " · écran", view, "page après 8 s") }, 8_000)
                     val css = fitCss(svc)
                     if (css.isNotEmpty()) view.evaluateJavascript(
                         "(function(){var s=document.getElementById('relais-css');if(!s){s=document.createElement('style');s.id='relais-css';document.head.appendChild(s);}s.textContent=" +
@@ -170,6 +179,9 @@ fun WebScreen(act: MainActivity, svc: Svc) {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                    be.nim.relais.WebDiag.console(svc.label + " · écran", m); return true
+                }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     h.fileCb?.onReceiveValue(null)
                     h.fileCb = cb; h.params = params
@@ -226,8 +238,7 @@ fun WebScreen(act: MainActivity, svc: Svc) {
                 IconBtn(Ic.close, "Fermer", 36.dp) { act.home() }
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
             ) {
                 AndroidView({ web }, Modifier.fillMaxSize())
             }

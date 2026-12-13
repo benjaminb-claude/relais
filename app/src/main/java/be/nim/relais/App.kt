@@ -8,5 +8,6 @@ class App : Application() {
         Prefs.load(this)
         Store.load(this)
         Notifier.createChannels(this)
+        try { android.webkit.WebView.setWebContentsDebuggingEnabled(true) } catch (_: Exception) {}
     }
 }

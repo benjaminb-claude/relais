@@ -97,7 +97,8 @@ class SyncService : Service() {
             w.settings.userAgentString = DESKTOP_UA
             w.settings.useWideViewPort = true
             w.settings.loadWithOverviewMode = true
-            w.webViewClient = WebViewClient()
+            w.webViewClient = WebDiag.Client(svc.label + " · coulisse")
+            w.webChromeClient = WebDiag.Chrome(svc.label + " · coulisse")
             w.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
             w.layout(0, 0, 1280, 900)
             w.onResume()
@@ -128,7 +129,8 @@ class SyncService : Service() {
         if (s == null) { Journal.log(svc.label, "lecture impossible (page pas prête ?)"); return }
         val arr = try { JSONArray(s) } catch (_: Exception) { JSONArray() }
         if (arr.length() == 0) {
-            Journal.log(svc.label, "aucune discussion trouvée : connecte-toi au client web dans les Réglages")
+            Journal.log(svc.label, "aucune discussion trouvée")
+            views[svc]?.let { WebDiag.logState(svc.label + " · coulisse", it, "état de la page") }
             return
         }
         val state = HashMap<String, Boolean>()

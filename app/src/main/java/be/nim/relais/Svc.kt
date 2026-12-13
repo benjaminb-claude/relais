@@ -13,7 +13,7 @@ enum class Svc(
     val webHosts: List<String> = emptyList(),
 ) {
     MESSENGER("messenger", "Messenger", 0xFF5B8CFF, listOf("com.facebook.orca", "com.facebook.mlite"),
-        webUrl = "https://www.messenger.com/", webHosts = listOf("messenger.com", "facebook.com", "fbcdn.net", "fbsbx.com")),
+        webUrl = "https://www.facebook.com/messages/", webHosts = listOf("messenger.com", "facebook.com", "fbcdn.net", "fbsbx.com")),
     WHATSAPP("whatsapp", "WhatsApp", 0xFF3DBE73, listOf("com.whatsapp", "com.whatsapp.w4b"),
         webUrl = "https://web.whatsapp.com/", webHosts = listOf("whatsapp.com", "whatsapp.net")),
     DISCORD("discord", "Discord", 0xFF9A9EFF, listOf("com.discord"),
