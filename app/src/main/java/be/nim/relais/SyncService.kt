@@ -130,9 +130,16 @@ class SyncService : Service() {
         val arr = try { JSONArray(s) } catch (_: Exception) { JSONArray() }
         if (arr.length() == 0) {
             Journal.log(svc.label, "aucune discussion trouvée")
-            views[svc]?.let { WebDiag.logState(svc.label + " · coulisse", it, "état de la page") }
+            views[svc]?.let { w ->
+                WebDiag.logState(svc.label + " · coulisse", w, "état de la page")
+                w.evaluateJavascript(LOGIN_JS) { r ->
+                    val login = r?.contains("true") == true
+                    setStatus(svc, if (login) "login" else "?")
+                }
+            }
             return
         }
+        setStatus(svc, "ok")
         val state = HashMap<String, Boolean>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -175,6 +182,12 @@ class SyncService : Service() {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
         @Volatile var instance: SyncService? = null
+
+        /** État de connexion de chaque client web : "ok", "login" (à connecter) ou "?" (vérification). */
+        val status = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
+        fun setStatus(svc: Svc, v: String) { status.value = status.value + (svc.id to v) }
+
+        private const val LOGIN_JS = "(function(){var u=location.href.toLowerCase();var t=(document.body?document.body.innerText:'').toLowerCase();return u.indexOf('login')>=0||t.indexOf('code qr')>=0||t.indexOf('scannez')>=0||t.indexOf('mot de passe')>=0||t.indexOf('password')>=0||t.indexOf('se connecter')>=0;})()"
 
         fun start(ctx: Context) {
             if (!Prefs.webSync.value || instance != null) return

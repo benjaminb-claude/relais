@@ -52,6 +52,7 @@ fun SettingsScreen(act: MainActivity) {
     val firefox by Prefs.firefox.collectAsState()
     val syncReads by Prefs.syncReads.collectAsState()
     val webSync by Prefs.webSync.collectAsState()
+    val webStatus by be.nim.relais.SyncService.status.collectAsState()
     val levels by Prefs.levels.collectAsState()
 
     Box(Modifier.fillMaxSize().ambient(p)) {
@@ -88,7 +89,16 @@ fun SettingsScreen(act: MainActivity) {
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(s.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.txt)
-                                if (s.webUrl != null) Text("Se connecter au client web", Modifier.clickable { act.go(Screen.Web(s)) }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.gold)
+                                if (s.webUrl != null) {
+                                    val st = webStatus[s.id]
+                                    val (label, col) = when {
+                                        !webSync -> "Ouvrir le client web" to p.gold
+                                        st == "ok" -> "Connecté · ouvrir" to Color(0xFF3DBE73)
+                                        st == "login" -> "À connecter · ouvrir" to Color(0xFFE0485F)
+                                        else -> "Vérification… · ouvrir" to p.muted
+                                    }
+                                    Text(label, Modifier.clickable { act.go(Screen.Web(s)) }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = col)
+                                }
                                 else Text("Via Aegis", fontSize = 11.5.sp, color = p.muted)
                             }
                             Seg(listOf("all" to "Tout", "fav" to "Favoris", "none" to "Rien"), levels[s.id] ?: "all") { Prefs.setLevel(s, it) }
