@@ -11,6 +11,8 @@ enum class Svc(
     val channel: String? = null,
     val webUrl: String? = null,
     val webHosts: List<String> = emptyList(),
+    /** Écran d'Aegis dont l'icône représente ce service (Vox, Arca). */
+    val component: String? = null,
 ) {
     MESSENGER("messenger", "Messenger", 0xFF5B8CFF, listOf("com.facebook.orca", "com.facebook.mlite"),
         webUrl = "https://www.facebook.com/messages/", webHosts = listOf("messenger.com", "facebook.com", "fbcdn.net", "fbsbx.com")),
@@ -18,8 +20,8 @@ enum class Svc(
         webUrl = "https://web.whatsapp.com/", webHosts = listOf("whatsapp.com", "whatsapp.net")),
     DISCORD("discord", "Discord", 0xFF9A9EFF, listOf("com.discord"),
         webUrl = "https://discord.com/app", webHosts = listOf("discord.com", "discordapp.com", "discordapp.net", "discord.gg")),
-    VOX("vox", "Vox", 0xFFE3B341, listOf("be.nim.bloqueur"), channel = "sms"),
-    ARCA("arca", "Arca", 0xFFE0485F, listOf("be.nim.bloqueur"), channel = "arca");
+    VOX("vox", "Vox", 0xFFE3B341, listOf("be.nim.bloqueur"), channel = "sms", component = "be.nim.bloqueur.ui.MessagesActivity"),
+    ARCA("arca", "Arca", 0xFFE0485F, listOf("be.nim.bloqueur"), channel = "arca", component = "be.nim.bloqueur.ui.arca.ArcaActivity");
 
     val c: Color get() = Color(color)
 

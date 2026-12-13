@@ -251,6 +251,7 @@ fun HomeScreen(act: MainActivity) {
 @Composable
 fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: String?, open: Boolean, close: () -> Unit, pick: (Svc?, String?) -> Unit) {
     val p = LocalPal.current
+    val ctx = LocalContext.current
     val dark = LocalDark.current
     val glass = Brush.linearGradient(
         if (dark) listOf(Color(0xE63A2E25), Color(0xF0161113), Color(0xF2120E10)) else listOf(Color(0xF2FFFFFF), Color(0xF5FAF6EE), Color(0xF7F1EADC))
@@ -275,7 +276,7 @@ fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: Strin
                 Box(Modifier.graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * -36f; scaleX = .92f + .08f * a.value; scaleY = .92f + .08f * a.value }) { content() }
             }
             @Composable
-            fun entry(label: String, selected: Boolean, count: Int, tint: Color, icon: String?, onClick: () -> Unit) = Cascade {
+            fun entry(label: String, selected: Boolean, count: Int, tint: Color, icon: String?, app: androidx.compose.ui.graphics.ImageBitmap? = null, onClick: () -> Unit) = Cascade {
                 val shape = RoundedCornerShape(14.dp)
                 Row(
                     Modifier.padding(horizontal = 10.dp, vertical = 1.dp).fillMaxWidth().height(46.dp).clip(shape)
@@ -291,6 +292,7 @@ fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: Strin
                         contentAlignment = Alignment.Center
                     ) {
                         if (icon != null) LineIcon(icon, tint, 17.dp, fill = icon == Ic.star)
+                        else if (app != null) Image(app, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
                         else Box(Modifier.size(11.dp).clip(CircleShape).background(tint))
                     }
                     Spacer(Modifier.width(12.dp))
@@ -320,7 +322,7 @@ fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: Strin
                 entry("Favoris", only == "favs", convs.count { it.starred && !it.pinnedGroup && it.unread > 0 }, p.goldFill, Ic.star) { pick(null, "favs") }
                 sectionLabel("MESSAGERIES")
                 Svc.entries.forEach { s ->
-                    entry(s.label, filter == s, convs.count { it.svc == s && it.unread > 0 }, s.c, null) { pick(s, null) }
+                    entry(s.label, filter == s, convs.count { it.svc == s && it.unread > 0 }, s.c, null, be.nim.relais.AppIcons.get(ctx, s)) { pick(s, null) }
                 }
                 sectionLabel("AUTRES")
                 entry("Journal de diagnostic", false, 0, p.muted, Ic.clock) { act.go(Screen.Journal) }
