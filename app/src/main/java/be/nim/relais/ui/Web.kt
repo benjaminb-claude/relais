@@ -134,6 +134,8 @@ fun WebScreen(act: MainActivity, svc: Svc) {
     }
     val web = remember(svc) {
         WebView(act).apply {
+            // Sans ça, la page n'a pas de hauteur dans Compose et les applis web (100vh) s'affichent vides
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             settings.javaScriptEnabled = true

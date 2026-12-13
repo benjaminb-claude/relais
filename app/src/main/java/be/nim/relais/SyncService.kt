@@ -141,16 +141,19 @@ class SyncService : Service() {
         }
         val unreadThere = state.values.count { it }
         var cleared = 0
+        val seenNames = state.entries.take(8).joinToString(", ") { (k, v) -> k + if (v) " (non lu)" else "" }
         Store.convs.value.filter { it.svc == svc && it.unread > 0 }.forEach { c ->
             val t = norm(c.title)
             val match = state[t] ?: state.entries.firstOrNull { (k, _) -> k.isNotEmpty() && (k.startsWith(t) || t.startsWith(k)) }?.value
+            if (match == null) Journal.log(svc.label, "« ${c.title} » non lu ici, introuvable côté web parmi : $seenNames")
+            else if (match) Journal.log(svc.label, "« ${c.title} » encore non lu côté web")
             if (match == false) {
                 RelaisListener.readElsewhere(this, c.id)
                 cleared++
                 Journal.log(svc.label, "« ${c.title} » lu ailleurs : alerte retirée")
             }
         }
-        Journal.log(svc.label, "${state.size} discussions vues, $unreadThere non lues" + if (cleared > 0) ", $cleared alerte(s) retirée(s)" else "")
+        Journal.log(svc.label, "${state.size} discussions vues, $unreadThere non lues" + (if (cleared > 0) ", $cleared alerte(s) retirée(s)" else "") + " · $seenNames")
     }
 
     fun pause(svc: Svc) {
