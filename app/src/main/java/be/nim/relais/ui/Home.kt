@@ -117,6 +117,7 @@ fun HomeScreen(act: MainActivity) {
     var agendaFor by remember { mutableStateOf<String?>(null) }
     /** Vue choisie dans le volet : null = tout, "groups" = Groupes seuls, "favs" = Favoris seuls. */
     var only by remember { mutableStateOf<String?>(null) }
+    var webPick by remember { mutableStateOf<Pair<Svc, be.nim.relais.WebConv>?>(null) }
     val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.activity.compose.BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
@@ -169,7 +170,11 @@ fun HomeScreen(act: MainActivity) {
                         SectionTitle(title, list.count { it.unread > 0 }, open) { closed[key] = open }
                     }
                     if (open) items(list, key = { key + "_" + it.id }) { c ->
-                        ConvRow(c, onClick = { act.go(Screen.Conversation(c.id)) }, onLong = { preview = c.id })
+                        ConvRow(c, onClick = {
+                            if (c.messages.isEmpty() && c.svc.webUrl != null)
+                                act.go(Screen.Web(c.svc, be.nim.relais.WebList.find(c.svc, c.title)?.href?.takeIf { it.isNotBlank() }))
+                            else act.go(Screen.Conversation(c.id))
+                        }, onLong = { preview = c.id })
                     }
                 }
                 // Onglet d'une messagerie : toutes ses discussions, telles que le client web les affiche
@@ -186,7 +191,7 @@ fun HomeScreen(act: MainActivity) {
                                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.5.sp, color = p.muted)
                         }
                         items(wl, key = { "web_" + it.name }) { w ->
-                            WebConvRow(fs, w) {
+                            WebConvRow(fs, w, onLong = { webPick = fs to w }) {
                                 val local = convs.firstOrNull { it.svc == fs && be.nim.relais.SyncService.norm(it.title) == be.nim.relais.SyncService.norm(w.name) }
                                 if (local != null) act.go(Screen.Conversation(local.id))
                                 else act.go(Screen.Web(fs, w.href.takeIf { it.isNotBlank() }))
@@ -212,6 +217,14 @@ fun HomeScreen(act: MainActivity) {
                 onArchive = { RelaisListener.archive(ctx, c.id); preview = null },
                 onAgenda = { preview = null; agendaFor = c.id },
             )
+        }
+        webPick?.let { (ws, w) ->
+            val kept = convs.firstOrNull { it.svc == ws && be.nim.relais.SyncService.norm(it.title) == be.nim.relais.SyncService.norm(w.name) }
+            WebPickSheet(ws, w, kept,
+                onDismiss = { webPick = null },
+                onOpen = { webPick = null; act.go(Screen.Web(ws, w.href.takeIf { it.isNotBlank() })) },
+                onStar = { be.nim.relais.Store.addKept(ws, w.name, star = true, group = false) },
+                onGroup = { be.nim.relais.Store.addKept(ws, w.name, star = false, group = true) })
         }
         agendaFor?.let { id ->
             val c = convs.firstOrNull { it.id == id }
@@ -337,6 +350,32 @@ private fun Chip(label: String, dot: Color?, selected: Boolean, onClick: () -> U
     }
 }
 
+/** Appui long sur une discussion du client web : l'ouvrir, la mettre en Favoris ou dans Groupes. */
+@Composable
+fun WebPickSheet(s: Svc, w: be.nim.relais.WebConv, kept: Conv?, onDismiss: () -> Unit, onOpen: () -> Unit, onStar: () -> Unit, onGroup: () -> Unit) {
+    val p = LocalPal.current
+    Box(Modifier.fillMaxSize().background(p.overlay).clickable(onClick = onDismiss)) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth()
+                .glass(p, RoundedCornerShape(26.dp), 20.dp).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(w.name, s, 42.dp, photo = be.nim.relais.WebList.photoKey(s, w.name))
+                Column(Modifier.weight(1f)) {
+                    Text(w.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.label + if (w.snippet.isNotBlank()) " · " + w.snippet else "", fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SheetAction(Ic.globe, "Ouvrir", true, Modifier.weight(1f), onOpen)
+                SheetAction(Ic.star, if (kept?.starred == true) "Retirer des favoris" else "Ajouter aux favoris", false, Modifier.weight(1.3f), onStar)
+                SheetAction(Ic.group, if (kept?.pinnedGroup == true) "Retirer de Groupes" else "Ranger dans Groupes", false, Modifier.weight(1.3f), onGroup)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
@@ -371,7 +410,7 @@ fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
                 }
                 val last = c.last
                 val preview = when {
-                    last == null -> ""
+                    last == null -> be.nim.relais.WebList.find(c.svc, c.title)?.snippet ?: ""
                     last.me -> "Toi : " + last.text
                     c.isGroup -> last.sender + " : " + last.text
                     else -> last.text
@@ -386,13 +425,14 @@ fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
 }
 
 @Composable
-fun WebConvRow(s: Svc, w: be.nim.relais.WebConv, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+fun WebConvRow(s: Svc, w: be.nim.relais.WebConv, onLong: () -> Unit, onClick: () -> Unit) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(14.dp)
     val bgMod = if (w.unread) Modifier.background(Brush.horizontalGradient(0f to p.tint, 0.6f to p.card)).border(1.dp, p.goldLine, shape)
     else Modifier.background(p.cardLow).border(1.dp, p.line, shape)
     Row(
-        Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(shape).then(bgMod).clickable(onClick = onClick),
+        Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(shape).then(bgMod).combinedClickable(onClick = onClick, onLongClick = onLong),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(4.dp).height(60.dp).background(if (w.unread) p.goldFill else Color.Transparent))

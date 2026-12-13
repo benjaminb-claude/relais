@@ -72,7 +72,8 @@ class RelaisListener : NotificationListenerService() {
         }
         if (msgs.isEmpty()) return
 
-        val id = svc.id + ":" + (n.shortcutId?.takeIf { it.isNotBlank() } ?: title)
+        // Même discussion déjà connue sous ce nom (ajoutée à la main ou vue avant) : on la réutilise
+        val id = Store.findByTitle(svc, title)?.id ?: (svc.id + ":" + (n.shortcutId?.takeIf { it.isNotBlank() } ?: title))
         val live = Store.liveFor(id)
         live.key = sbn.key
         live.contentIntent = n.contentIntent ?: live.contentIntent

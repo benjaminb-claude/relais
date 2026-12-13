@@ -145,8 +145,31 @@ object Store {
     /** Archivé : l'alerte disparaît, sans marquer comme lu chez l'appli d'origine. */
     fun archive(id: String) = update(id) { it.copy(unread = 0) }
 
-    fun toggleStar(id: String) = update(id) { it.copy(starred = !it.starred) }
-    fun togglePinGroup(id: String) = update(id) { it.copy(pinnedGroup = !it.pinnedGroup) }
+    /** Une conversation ajoutée à la main sans aucun message disparaît quand elle n'est plus ni favorite ni dans Groupes. */
+    private fun keepOrDrop(c: Conv): Conv? = if (!c.starred && !c.pinnedGroup && c.messages.isEmpty()) null else c
+
+    fun toggleStar(id: String) = update(id) { keepOrDrop(it.copy(starred = !it.starred)) }
+    fun togglePinGroup(id: String) = update(id) { keepOrDrop(it.copy(pinnedGroup = !it.pinnedGroup)) }
+
+    /** Conversation déjà connue sous ce nom pour cette messagerie (pour ne pas créer de doublon). */
+    fun findByTitle(svc: Svc, title: String): Conv? {
+        val t = SyncService.norm(title)
+        return convs.value.firstOrNull { it.svc == svc && SyncService.norm(it.title) == t }
+    }
+
+    /** Ajoute en Favoris ou dans Groupes une discussion vue dans le client web, sans attendre un nouveau message. */
+    fun addKept(svc: Svc, title: String, star: Boolean, group: Boolean): String {
+        findByTitle(svc, title)?.let { c ->
+            update(c.id) { keepOrDrop(it.copy(starred = if (star) !it.starred else it.starred, pinnedGroup = if (group) !it.pinnedGroup else it.pinnedGroup)) }
+            return c.id
+        }
+        val id = svc.id + ":" + title
+        synchronized(this) {
+            convs.value = convs.value + Conv(id, svc, title, isGroup = group, starred = star, pinnedGroup = group, lastTime = System.currentTimeMillis())
+        }
+        save()
+        return id
+    }
     fun remove(id: String) = update(id) { null }
 
     fun liveFor(id: String): Live = live.getOrPut(id) { Live() }
