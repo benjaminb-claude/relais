@@ -116,7 +116,7 @@ object Store {
             val msgs = old.messages.toMutableList()
             var unread = old.unread
             for (m in incoming.sortedBy { it.time }) {
-                val dup = msgs.any { it.text == m.text && it.sender == m.sender && (it.time == m.time || kotlin.math.abs(it.time - m.time) < 120_000) }
+                val dup = msgs.any { it.text == m.text && it.sender == m.sender && kotlin.math.abs(it.time - m.time) < 24 * 3_600_000L }
                 if (dup) continue
                 msgs += m
                 if (!m.me) { added++; unread++ }

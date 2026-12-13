@@ -103,7 +103,9 @@ class RelaisListener : NotificationListenerService() {
             Journal.log(svc.label, "photo illisible : ${e.message}")
         }
 
-        val added = Store.ingest(id, svc, title, isGroup, msgs)
+        // Notif d'origine qui revient après sa mise en sommeil : rien de nouveau, on la rendort sans rien annoncer
+        val isRepost = Prefs.replace.value && lastSeen.containsKey(sbn.key)
+        val added = if (isRepost) 0 else Store.ingest(id, svc, title, isGroup, msgs)
 
         if (Prefs.replace.value) {
             val stillUnread = (Store.get(id)?.unread ?: 0) > 0
