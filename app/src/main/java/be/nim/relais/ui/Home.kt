@@ -45,6 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -79,7 +83,7 @@ fun fmtTime(t: Long): String {
 
 /** Barre du haut en verre fumé : icône, titre, interrupteur clair/sombre, réglages. */
 @Composable
-fun TopGlassBar(act: MainActivity) {
+fun TopGlassBar(act: MainActivity, onMenu: () -> Unit) {
     val p = LocalPal.current
     Row(
         Modifier.statusBarsPadding().padding(start = 10.dp, end = 10.dp, top = 8.dp).fillMaxWidth()
@@ -87,7 +91,8 @@ fun TopGlassBar(act: MainActivity) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Image(painterResource(R.drawable.relais_logo), null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+        IconBtn(Ic.menu, "Ouvrir le menu", 36.dp, onClick = onMenu)
+        Image(painterResource(R.drawable.relais_logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         Text("LE RELAIS", Modifier.weight(1f), fontFamily = Cinzel, fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = 2.5.sp, color = p.txt)
         ThemeToggle()
         IconBtn(Ic.gear, "Réglages", 36.dp) { act.go(Screen.Settings) }
@@ -110,6 +115,14 @@ fun HomeScreen(act: MainActivity) {
     val closed = remember { mutableStateMapOf<String, Boolean>() }
     var preview by remember { mutableStateOf<String?>(null) }
     var agendaFor by remember { mutableStateOf<String?>(null) }
+    /** Vue choisie dans le volet : null = tout, "groups" = Groupes seuls, "favs" = Favoris seuls. */
+    var only by remember { mutableStateOf<String?>(null) }
+    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+    val blurR by androidx.compose.animation.core.animateDpAsState(
+        if (drawer.targetValue == androidx.compose.material3.DrawerValue.Open) 14.dp else 0.dp, label = "flou"
+    )
 
     val visible = convs.filter { filter == null || it.svc == filter }
     val groups = visible.filter { it.pinnedGroup }.sortedByDescending { it.lastTime }
@@ -117,18 +130,27 @@ fun HomeScreen(act: MainActivity) {
     val bySvc = Svc.entries.associateWith { s -> visible.filter { it.svc == s && !it.kept && it.unread > 0 }.sortedByDescending { it.lastTime } }
     val newCount = convs.count { it.unread > 0 }
 
-    Box(Modifier.fillMaxSize().ambient(p)) {
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawer,
+        scrimColor = Color.Black.copy(alpha = .38f),
+        drawerContent = {
+            RelaisDrawer(act, convs, filter, only, drawer.targetValue == androidx.compose.material3.DrawerValue.Open,
+                close = { scope.launch { drawer.close() } },
+                pick = { f, o -> filter = f; only = o })
+        }
+    ) {
+    Box(Modifier.fillMaxSize().ambient(p).blur(blurR)) {
         Column(Modifier.fillMaxSize()) {
-            TopGlassBar(act)
+            TopGlassBar(act) { scope.launch { drawer.open() } }
             // Pastilles : « Nouveaux » puis chaque messagerie
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Chip("Nouveaux" + if (newCount > 0) " · $newCount" else "", null, filter == null) { filter = null }
+                Chip("Nouveaux" + if (newCount > 0) " · $newCount" else "", null, filter == null && only == null) { filter = null; only = null }
                 Svc.entries.forEach { s ->
                     val n = convs.count { it.svc == s && it.unread > 0 }
-                    Chip(s.label + if (n > 0) " · $n" else "", s.c, filter == s) { filter = if (filter == s) null else s }
+                    Chip(s.label + if (n > 0) " · $n" else "", s.c, filter == s) { filter = if (filter == s) null else s; only = null }
                 }
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
@@ -172,9 +194,9 @@ fun HomeScreen(act: MainActivity) {
                         }
                     }
                 }
-                section("groups", "Groupes", groups)
-                section("favs", "Favoris", favs)
-                Svc.entries.forEach { s -> section(s.id, s.label, bySvc[s] ?: emptyList()) }
+                if (only != "favs") section("groups", "Groupes", groups)
+                if (only != "groups") section("favs", "Favoris", favs)
+                if (only == null) Svc.entries.forEach { s -> section(s.id, s.label, bySvc[s] ?: emptyList()) }
                 if (groups.isEmpty() && favs.isEmpty() && bySvc.values.all { it.isEmpty() }) item {
                     EmptyState(listenerOn)
                 }
@@ -194,6 +216,107 @@ fun HomeScreen(act: MainActivity) {
         agendaFor?.let { id ->
             val c = convs.firstOrNull { it.id == id }
             if (c == null) agendaFor = null else AgendaSheet(c) { agendaFor = null }
+        }
+    }
+    }
+}
+
+/**
+ * Volet latéral, comme celui d'Arca : panneau en verre fumé flottant, liseré doré,
+ * entrées qui arrivent en cascade, compteurs dorés, carte du compte et réglages en bas.
+ */
+@Composable
+fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: String?, open: Boolean, close: () -> Unit, pick: (Svc?, String?) -> Unit) {
+    val p = LocalPal.current
+    val dark = LocalDark.current
+    val glass = Brush.linearGradient(
+        if (dark) listOf(Color(0xE63A2E25), Color(0xF0161113), Color(0xF2120E10)) else listOf(Color(0xF2FFFFFF), Color(0xF5FAF6EE), Color(0xF7F1EADC))
+    )
+    androidx.compose.material3.ModalDrawerSheet(
+        drawerContainerColor = Color.Transparent, drawerShape = RoundedCornerShape(26.dp),
+        modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(300.dp)
+    ) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().clip(RoundedCornerShape(26.dp)).background(glass)
+                .border(1.dp, p.goldLine, RoundedCornerShape(26.dp))
+        ) {
+            var index = 0
+            @Composable
+            fun Cascade(content: @Composable () -> Unit) {
+                val i = index++
+                val a = remember { androidx.compose.animation.core.Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(open) {
+                    if (open) { a.snapTo(0f); kotlinx.coroutines.delay(40L + i * 28L); a.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 420f)) }
+                    else a.snapTo(0f)
+                }
+                Box(Modifier.graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * -36f; scaleX = .92f + .08f * a.value; scaleY = .92f + .08f * a.value }) { content() }
+            }
+            @Composable
+            fun entry(label: String, selected: Boolean, count: Int, tint: Color, icon: String?, onClick: () -> Unit) = Cascade {
+                val shape = RoundedCornerShape(14.dp)
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 1.dp).fillMaxWidth().height(46.dp).clip(shape)
+                        .then(
+                            if (selected) Modifier.background(Brush.horizontalGradient(listOf(p.goldFill.copy(alpha = .26f), p.goldFill.copy(alpha = .07f))))
+                                .border(1.dp, p.goldFill.copy(alpha = .5f), shape) else Modifier
+                        )
+                        .clickable { close(); onClick() }.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = .18f)).border(1.dp, tint.copy(alpha = .38f), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (icon != null) LineIcon(icon, tint, 17.dp, fill = icon == Ic.star)
+                        else Box(Modifier.size(11.dp).clip(CircleShape).background(tint))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(label, Modifier.weight(1f), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) p.gold else p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
+                    if (count > 0) Badge(count)
+                }
+            }
+            @Composable
+            fun sectionLabel(t: String) = Cascade {
+                Text(t, fontFamily = Cinzel, fontSize = 10.5.sp, letterSpacing = 2.5.sp, color = p.muted,
+                    modifier = Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp))
+            }
+
+            Cascade {
+                Row(Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.relais_logo), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+                    Spacer(Modifier.width(10.dp))
+                    Text("LE RELAIS", fontFamily = Cinzel, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = 3.sp, color = p.txt)
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                val newCount = convs.count { it.unread > 0 }
+                sectionLabel("BOÎTE COMMUNE")
+                entry("Nouveaux", filter == null && only == null, newCount, p.goldFill, Ic.bell) { pick(null, null) }
+                entry("Groupes", only == "groups", convs.count { it.pinnedGroup && it.unread > 0 }, Color(0xFF5FB3A6), Ic.group) { pick(null, "groups") }
+                entry("Favoris", only == "favs", convs.count { it.starred && !it.pinnedGroup && it.unread > 0 }, p.goldFill, Ic.star) { pick(null, "favs") }
+                sectionLabel("MESSAGERIES")
+                Svc.entries.forEach { s ->
+                    entry(s.label, filter == s, convs.count { it.svc == s && it.unread > 0 }, s.c, null) { pick(s, null) }
+                }
+                sectionLabel("AUTRES")
+                entry("Journal de diagnostic", false, 0, p.muted, Ic.clock) { act.go(Screen.Journal) }
+            }
+            Cascade {
+                Row(
+                    Modifier.padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (dark) Color(0x40000000) else Color(0x0D000000))
+                        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(painterResource(R.drawable.relais_logo), null, Modifier.size(36.dp).clip(CircleShape).border(2.dp, p.goldFill, CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Benjamin", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.txt)
+                        Text("Le Relais ${be.nim.relais.BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = p.muted, maxLines = 1)
+                    }
+                    IconBtn(Ic.gear, "Réglages", 38.dp, bg = Color.Transparent) { close(); act.go(Screen.Settings) }
+                }
+            }
         }
     }
 }
