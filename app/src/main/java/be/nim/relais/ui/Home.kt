@@ -99,6 +99,7 @@ fun HomeScreen(act: MainActivity) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     val convs by Store.convs.collectAsState()
+    val webLists by be.nim.relais.WebList.lists.collectAsState()
     val tick by act.tick
     val listenerOn = remember(tick) { RelaisListener.isEnabled(ctx) }
     val notifOk = remember(tick) {
@@ -147,6 +148,28 @@ fun HomeScreen(act: MainActivity) {
                     }
                     if (open) items(list, key = { key + "_" + it.id }) { c ->
                         ConvRow(c, onClick = { act.go(Screen.Conversation(c.id)) }, onLong = { preview = c.id })
+                    }
+                }
+                // Onglet d'une messagerie : toutes ses discussions, telles que le client web les affiche
+                val fs = filter
+                if (fs != null && fs.webUrl != null) {
+                    val wl = webLists[fs.id] ?: emptyList()
+                    val open = closed["web"] != true
+                    item(key = "h_web") {
+                        SectionTitle("Toutes les discussions", wl.count { it.unread }, open) { closed["web"] = open }
+                    }
+                    if (open) {
+                        if (wl.isEmpty()) item(key = "web_empty") {
+                            Text("La liste apparaîtra dès que le client web ${fs.label} est connecté (Réglages › Messageries).",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.5.sp, color = p.muted)
+                        }
+                        items(wl, key = { "web_" + it.name }) { w ->
+                            WebConvRow(fs, w) {
+                                val local = convs.firstOrNull { it.svc == fs && be.nim.relais.SyncService.norm(it.title) == be.nim.relais.SyncService.norm(w.name) }
+                                if (local != null) act.go(Screen.Conversation(local.id))
+                                else act.go(Screen.Web(fs, w.href.takeIf { it.isNotBlank() }))
+                            }
+                        }
                     }
                 }
                 section("groups", "Groupes", groups)
@@ -206,7 +229,7 @@ fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
     ) {
         Box(Modifier.width(4.dp).height(64.dp).background(if (unread) p.goldFill else Color.Transparent))
         Spacer(Modifier.width(8.dp))
-        Avatar(c.title, c.svc, 40.dp, group = c.isGroup, dim = !unread, photo = c.id)
+        Avatar(c.title, c.svc, 40.dp, group = c.isGroup, dim = !unread, photo = c.id, fallback = be.nim.relais.WebList.photoKey(c.svc, c.title))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -234,6 +257,33 @@ fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
                     fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, color = if (unread) p.txt else p.dim)
                 if (unread) Badge(c.unread)
             }
+        }
+        Spacer(Modifier.width(10.dp))
+    }
+}
+
+@Composable
+fun WebConvRow(s: Svc, w: be.nim.relais.WebConv, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val shape = RoundedCornerShape(14.dp)
+    val bgMod = if (w.unread) Modifier.background(Brush.horizontalGradient(0f to p.tint, 0.6f to p.card)).border(1.dp, p.goldLine, shape)
+    else Modifier.background(p.cardLow).border(1.dp, p.line, shape)
+    Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(shape).then(bgMod).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(4.dp).height(60.dp).background(if (w.unread) p.goldFill else Color.Transparent))
+        Spacer(Modifier.width(8.dp))
+        Avatar(w.name, s, 40.dp, dim = !w.unread, photo = be.nim.relais.WebList.photoKey(s, w.name))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(w.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 13.5.sp, fontWeight = if (w.unread) FontWeight.Bold else FontWeight.Medium, color = if (w.unread) p.txt else p.txt2)
+                if (w.unread) Box(Modifier.size(9.dp).clip(CircleShape).background(p.goldFill))
+            }
+            if (w.snippet.isNotBlank()) Text(w.snippet, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp,
+                fontWeight = if (w.unread) FontWeight.SemiBold else FontWeight.Normal, color = if (w.unread) p.txt else p.dim)
         }
         Spacer(Modifier.width(10.dp))
     }
@@ -318,7 +368,7 @@ fun PreviewSheet(c: Conv, onDismiss: () -> Unit, onOpen: () -> Unit, onRead: () 
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(c.title, c.svc, 42.dp, c.isGroup, photo = c.id)
+                Avatar(c.title, c.svc, 42.dp, c.isGroup, photo = c.id, fallback = be.nim.relais.WebList.photoKey(c.svc, c.title))
                 Column(Modifier.weight(1f)) {
                     Text(c.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(c.svc.label + if (c.unread > 0) " · ${c.unread} nouveau" + (if (c.unread > 1) "x" else "") else "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.muted)

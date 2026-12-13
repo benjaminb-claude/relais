@@ -94,7 +94,7 @@ fun ConversationScreen(act: MainActivity, id: String) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconBtn(Ic.back, "Retour", 36.dp) { act.back() }
-                Avatar(c.title, c.svc, 36.dp, c.isGroup, photo = c.id)
+                Avatar(c.title, c.svc, 36.dp, c.isGroup, photo = c.id, fallback = be.nim.relais.WebList.photoKey(c.svc, c.title))
                 Column(Modifier.weight(1f)) {
                     Text(c.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -110,7 +110,7 @@ fun ConversationScreen(act: MainActivity, id: String) {
             Row(
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
                     .background(p.tint).border(1.dp, p.goldLine, RoundedCornerShape(10.dp))
-                    .clickable { if (c.svc.webUrl != null) act.go(Screen.Web(c.svc)) else openOfficial(ctx, c) }
+                    .clickable { if (c.svc.webUrl != null) act.go(Screen.Web(c.svc, be.nim.relais.WebList.find(c.svc, c.title)?.href?.takeIf { it.isNotBlank() })) else openOfficial(ctx, c) }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {

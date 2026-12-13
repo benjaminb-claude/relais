@@ -39,6 +39,18 @@ object Avatars {
         }
     }
 
+    fun has(ctx: Context, key: String) = file(ctx, key).exists()
+
+    fun saveBitmap(ctx: Context, key: String, bmp: Bitmap) {
+        try {
+            val sq = Bitmap.createScaledBitmap(bmp, 160, 160, true)
+            FileOutputStream(file(ctx, key)).use { sq.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            synchronized(cache) { cache.remove(key); missing.remove(key) }
+            version.value = version.value + 1
+        } catch (_: Exception) {
+        }
+    }
+
     fun get(ctx: Context, key: String?): ImageBitmap? {
         if (key == null) return null
         synchronized(cache) {

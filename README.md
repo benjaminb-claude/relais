@@ -8,6 +8,7 @@
 - **Ajouter à l'agenda** : proposition tirée des derniers messages, modifiable, écrite dans Google Agenda.
 - **Pièces jointes** : dans la discussion complète, galerie, fichiers et « Prendre une photo » ; micro et caméra autorisés pour le client web (messages vocaux).
 - **Synchro lu/non lu en continu** : les clients web Messenger, WhatsApp et Discord tournent en coulisse (notification « Le Relais actif ») ; ce qui est lu ailleurs perd son alerte ici.
+- **Toutes les discussions** : chaque onglet de messagerie affiche la liste complète vue par le client web (photo, dernier message, non lu) ; Réglages indique l'état réel de connexion.
 - **Journal de diagnostic** : Réglages › Diagnostic.
 - **Lectures de Vox et Arca (essai)** : en mode « Remplacer », les notifs d'origine sont mises en sommeil 3 min au lieu d'être supprimées ; si elles ne reviennent pas, le message a été lu ailleurs.
 - **Photos de profil** : récupérées dans les notifications (contact, groupe, participants), affichées à la place de l'initiale.

@@ -200,11 +200,11 @@ fun IconBtn(d: String, label: String, size: Dp = 40.dp, color: Color? = null, bg
 
 /** Avatar : photo de profil si on l'a, sinon l'initiale ; cerclé de la couleur du service, avec sa pastille. */
 @Composable
-fun Avatar(name: String, svc: Svc, size: Dp = 42.dp, group: Boolean = false, dim: Boolean = false, photo: String? = null, badge: Boolean = true) {
+fun Avatar(name: String, svc: Svc, size: Dp = 42.dp, group: Boolean = false, dim: Boolean = false, photo: String? = null, badge: Boolean = true, fallback: String? = null) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val v by be.nim.relais.Avatars.version.collectAsState()
-    val img = remember(photo, v) { be.nim.relais.Avatars.get(ctx, photo) }
+    val img = remember(photo, fallback, v) { be.nim.relais.Avatars.get(ctx, photo) ?: be.nim.relais.Avatars.get(ctx, fallback) }
     val shape = if (group) RoundedCornerShape(12.dp) else CircleShape
     Box(Modifier.size(size)) {
         Box(

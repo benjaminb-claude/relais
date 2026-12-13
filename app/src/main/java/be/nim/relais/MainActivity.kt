@@ -16,7 +16,7 @@ import be.nim.relais.ui.WebScreen
 sealed class Screen {
     data object Home : Screen()
     data class Conversation(val id: String) : Screen()
-    data class Web(val svc: Svc) : Screen()
+    data class Web(val svc: Svc, val url: String? = null) : Screen()
     data object Settings : Screen()
     data object Journal : Screen()
 }
@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
                 when (val s = stack.value.last()) {
                     Screen.Home -> HomeScreen(this)
                     is Screen.Conversation -> ConversationScreen(this, s.id)
-                    is Screen.Web -> WebScreen(this, s.svc)
+                    is Screen.Web -> WebScreen(this, s.svc, s.url)
                     Screen.Settings -> SettingsScreen(this)
                     Screen.Journal -> be.nim.relais.ui.JournalScreen(this)
                 }

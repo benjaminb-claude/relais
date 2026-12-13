@@ -87,7 +87,7 @@ private fun granted(ctx: Context, perm: String) =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebScreen(act: MainActivity, svc: Svc) {
+fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     var loading by remember { mutableStateOf(true) }
@@ -209,7 +209,7 @@ fun WebScreen(act: MainActivity, svc: Svc) {
                     }
                 }
             }
-            loadUrl(svc.webUrl ?: "about:blank")
+            loadUrl(startUrl?.takeIf { it.startsWith("https://") } ?: svc.webUrl ?: "about:blank")
         }
     }
     DisposableEffect(web) {

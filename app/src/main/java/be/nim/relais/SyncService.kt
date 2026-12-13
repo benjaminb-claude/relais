@@ -140,6 +140,14 @@ class SyncService : Service() {
             return
         }
         setStatus(svc, "ok")
+        val full = ArrayList<WebConv>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val n = o.optString("n").trim()
+            if (n.isEmpty() || full.any { it.name == n }) continue
+            full += WebConv(n, o.optString("s").trim(), o.optBoolean("u"), o.optString("h"), o.optString("i"))
+        }
+        WebList.set(this, svc, full)
         val state = HashMap<String, Boolean>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -205,10 +213,12 @@ class SyncService : Service() {
 
         private const val UNREAD_SEL = "[aria-label*=\"non lu\"],[aria-label*=\"Non lu\"],[aria-label*=\"unread\"],[aria-label*=\"Unread\"]"
 
+        private const val IMG = "var im=r.querySelector('img');var src=im?(im.currentSrc||im.src):'';if(!src){var si=r.querySelector('image');if(si)src=si.getAttribute('xlink:href')||si.getAttribute('href')||'';}"
+
         fun script(svc: Svc): String = when (svc) {
-            Svc.WHATSAPP -> """(function(){var out=[];var rows=document.querySelectorAll('#pane-side [role="listitem"],#pane-side [role="row"]');for(var i=0;i<rows.length;i++){var r=rows[i];var t=r.querySelector('span[title]');if(!t)continue;out.push({n:t.getAttribute('title'),u:!!r.querySelector('$UNREAD_SEL')});}return JSON.stringify(out);})()"""
-            Svc.MESSENGER -> """(function(){var out=[];var seen={};var as=document.querySelectorAll('a[href*="/t/"]');for(var i=0;i<as.length;i++){var a=as[i];var sp=[].slice.call(a.querySelectorAll('span[dir="auto"]')).filter(function(s){return !s.querySelector('span[dir="auto"]')&&s.innerText&&s.innerText.trim().length>0;});if(!sp.length)continue;var name=sp[0].innerText.trim();if(seen[name])continue;seen[name]=1;var u=!!a.querySelector('$UNREAD_SEL');if(!u){for(var j=1;j<sp.length;j++){var w=parseInt(getComputedStyle(sp[j]).fontWeight)||400;if(w>=600){u=true;break;}}}out.push({n:name,u:u});}return JSON.stringify(out);})()"""
-            Svc.DISCORD -> """(function(){var out=[];var as=document.querySelectorAll('a[href^="/channels/@me/"]');for(var i=0;i<as.length;i++){var a=as[i];var label=(a.getAttribute('aria-label')||'');var name=((a.innerText||'').split('\n')[0]||'').trim();if(!name)name=label.split(',')[0].trim();if(!name)continue;var l=label.toLowerCase();out.push({n:name,u:(l.indexOf('non lu')>=0||l.indexOf('unread')>=0||l.indexOf('mention')>=0)});}return JSON.stringify(out);})()"""
+            Svc.WHATSAPP -> """(function(){var out=[];var rows=document.querySelectorAll('#pane-side [role="listitem"],#pane-side [role="row"]');for(var i=0;i<rows.length;i++){var r=rows[i];var ts=r.querySelectorAll('span[title]');if(!ts.length)continue;var name=ts[0].getAttribute('title');var sn=ts.length>1?ts[ts.length-1].getAttribute('title'):'';if(sn==name)sn='';$IMG out.push({n:name,s:sn,u:!!r.querySelector('$UNREAD_SEL'),h:'',i:src});}return JSON.stringify(out);})()"""
+            Svc.MESSENGER -> """(function(){var out=[];var seen={};var as=document.querySelectorAll('a[href*="/t/"]');for(var i=0;i<as.length;i++){var r=as[i];var sp=[].slice.call(r.querySelectorAll('span[dir="auto"]')).filter(function(s){return !s.querySelector('span[dir="auto"]')&&s.innerText&&s.innerText.trim().length>0;});if(!sp.length)continue;var name=sp[0].innerText.trim();if(seen[name])continue;seen[name]=1;var u=!!r.querySelector('$UNREAD_SEL');if(!u){for(var j=1;j<sp.length;j++){var w=parseInt(getComputedStyle(sp[j]).fontWeight)||400;if(w>=600){u=true;break;}}}var sn=sp.length>1?sp[1].innerText.trim():'';$IMG out.push({n:name,s:sn,u:u,h:r.href,i:src});}return JSON.stringify(out);})()"""
+            Svc.DISCORD -> """(function(){var out=[];var as=document.querySelectorAll('a[href^="/channels/@me/"]');for(var i=0;i<as.length;i++){var r=as[i];var label=(r.getAttribute('aria-label')||'');var lines=(r.innerText||'').split('\n');var name=(lines[0]||'').trim();if(!name)name=label.split(',')[0].trim();if(!name)continue;var l=label.toLowerCase();$IMG out.push({n:name,s:(lines[1]||'').trim(),u:(l.indexOf('non lu')>=0||l.indexOf('unread')>=0||l.indexOf('mention')>=0),h:r.href,i:src});}return JSON.stringify(out);})()"""
             else -> "JSON.stringify([])"
         }
     }
