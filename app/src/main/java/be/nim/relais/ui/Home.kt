@@ -322,7 +322,7 @@ fun RelaisDrawer(act: MainActivity, convs: List<Conv>, filter: Svc?, only: Strin
                 entry("Favoris", only == "favs", convs.count { it.starred && !it.pinnedGroup && it.unread > 0 }, p.goldFill, Ic.star) { pick(null, "favs") }
                 sectionLabel("MESSAGERIES")
                 Svc.entries.forEach { s ->
-                    entry(s.label, filter == s, convs.count { it.svc == s && it.unread > 0 }, s.c, null, be.nim.relais.AppIcons.get(ctx, s)) { pick(s, null) }
+                    entry(s.label, filter == s, convs.count { it.svc == s && it.unread > 0 }, s.c, s.glyph) { pick(s, null) }
                 }
                 sectionLabel("AUTRES")
                 entry("Journal de diagnostic", false, 0, p.muted, Ic.clock) { act.go(Screen.Journal) }
