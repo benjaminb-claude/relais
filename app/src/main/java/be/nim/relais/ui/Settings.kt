@@ -50,6 +50,7 @@ fun SettingsScreen(act: MainActivity) {
     val listenerOn = remember(tick) { RelaisListener.isEnabled(ctx) }
     val replace by Prefs.replace.collectAsState()
     val firefox by Prefs.firefox.collectAsState()
+    val syncReads by Prefs.syncReads.collectAsState()
     val levels by Prefs.levels.collectAsState()
 
     Box(Modifier.fillMaxSize().ambient(p)) {
@@ -98,11 +99,35 @@ fun SettingsScreen(act: MainActivity) {
                 GlassCard {
                     Opt(
                         "Remplacer les notifs officielles",
-                        if (replace) "Le Relais retire la notif d'origine et affiche la sienne : jamais de doublon. Les lectures faites ailleurs ne sont pas encore suivies dans ce mode."
+                        if (replace) "Le Relais retire la notif d'origine et affiche la sienne : jamais de doublon."
                         else "Les notifs restent celles des applis officielles ; Le Relais suit leur état (lu ailleurs = lu ici).",
                         onClick = { Prefs.setReplace(!replace) }
                     ) { Toggle(replace) }
+                    if (replace) Opt(
+                        "Suivre les lectures faites ailleurs (essai)",
+                        "Lu sur le PC ou dans l'appli officielle = lu ici, en 3 à 4 minutes. Rends d'abord les applis officielles muettes (ci-dessous).",
+                        onClick = { Prefs.setSyncReads(!syncReads) }
+                    ) { Toggle(syncReads) }
                     Opt("Archiver retire l'alerte", "Sans marquer le message comme lu chez l'expéditeur", last = true) { Toggle(true) }
+                }
+                if (replace && syncReads) {
+                    Title("Applis officielles muettes")
+                    GlassCard {
+                        Text(
+                            "Pour suivre les lectures, Le Relais garde les notifs d'origine en sommeil au lieu de les supprimer. Elles réapparaissent un instant toutes les 3 minutes : règle chaque appli sur « Silencieux » (ou coupe le son et les fenêtres contextuelles) pour ne rien entendre.",
+                            Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fontSize = 12.sp, color = p.muted
+                        )
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+                        val apps = listOf("Messenger" to "com.facebook.orca", "WhatsApp" to "com.whatsapp", "Discord" to "com.discord", "Vox et Arca (Aegis)" to "be.nim.bloqueur")
+                            .filter { (_, pkg) -> try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false } }
+                        apps.forEachIndexed { i, (label, pkg) ->
+                            Opt(label, "Ouvrir ses réglages de notifications", last = i == apps.size - 1, onClick = {
+                                try {
+                                    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))
+                                } catch (_: Exception) {}
+                            }) { LineIcon(Ic.chevR, p.muted, 18.dp) }
+                        }
+                    }
                 }
                 Title("Liens")
                 GlassCard {

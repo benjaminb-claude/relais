@@ -74,16 +74,64 @@ private fun fitCss(svc: Svc): String = when (svc) {
     else -> ""
 }
 
+/** État partagé entre le WebView et les fenêtres Android (fichiers, appareil photo, micro). */
+private class WebHolder {
+    var fileCb: ValueCallback<Array<Uri>>? = null
+    var params: WebChromeClient.FileChooserParams? = null
+    var photo: Uri? = null
+    var photoFile: java.io.File? = null
+    var permReq: PermissionRequest? = null
+}
+
+private fun granted(ctx: Context, perm: String) =
+    androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebScreen(act: MainActivity, svc: Svc) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     var loading by remember { mutableStateOf(true) }
-    var fileCb by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    val h = remember { WebHolder() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
-        fileCb = null
+        var res = WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)
+        val f = h.photoFile
+        if (res == null && r.resultCode == Activity.RESULT_OK && f != null && f.exists() && f.length() > 0) res = arrayOf(h.photo!!)
+        h.fileCb?.onReceiveValue(res)
+        h.fileCb = null; h.params = null
+    }
+    // Choix de fichiers, avec « Prendre une photo » quand l'appareil photo est autorisé
+    val launchChooser: () -> Unit = launch@{
+        val params = h.params ?: return@launch
+        val base = try { params.createIntent() } catch (_: Exception) { Intent(Intent.ACTION_GET_CONTENT).setType("*/*") }
+        base.addCategory(Intent.CATEGORY_OPENABLE)
+        if (params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) base.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        val extra = ArrayList<Intent>()
+        h.photo = null; h.photoFile = null
+        if (granted(ctx, android.Manifest.permission.CAMERA)) {
+            try {
+                val dir = java.io.File(ctx.cacheDir, "photos").apply { mkdirs() }
+                val f = java.io.File(dir, "photo_${System.currentTimeMillis()}.jpg")
+                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "be.nim.relais.files", f)
+                h.photo = uri; h.photoFile = f
+                extra += Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+        }
+        val chooser = Intent.createChooser(base, "Joindre")
+        if (extra.isNotEmpty()) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, extra.toTypedArray())
+        try { picker.launch(chooser) } catch (_: Exception) { h.fileCb?.onReceiveValue(null); h.fileCb = null }
+    }
+    val camAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { launchChooser() }
+    // Micro et caméra demandés par le client web (messages vocaux, appels vidéo…)
+    val mediaAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val req = h.permReq ?: return@rememberLauncherForActivityResult
+        h.permReq = null
+        val ok = req.resources.filter {
+            (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && granted(ctx, android.Manifest.permission.RECORD_AUDIO)) ||
+                (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && granted(ctx, android.Manifest.permission.CAMERA))
+        }
+        if (ok.isEmpty()) req.deny() else req.grant(ok.toTypedArray())
     }
     val web = remember(svc) {
         WebView(act).apply {
@@ -123,11 +171,29 @@ fun WebScreen(act: MainActivity, svc: Svc) {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                    fileCb?.onReceiveValue(null)
-                    fileCb = cb
-                    return try { picker.launch(params.createIntent()); true } catch (_: Exception) { fileCb = null; false }
+                    h.fileCb?.onReceiveValue(null)
+                    h.fileCb = cb; h.params = params
+                    if (granted(ctx, android.Manifest.permission.CAMERA)) launchChooser()
+                    else camAsk.launch(android.Manifest.permission.CAMERA)
+                    return true
                 }
-                override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val wanted = request.resources.mapNotNull {
+                        when (it) {
+                            PermissionRequest.RESOURCE_AUDIO_CAPTURE -> android.Manifest.permission.RECORD_AUDIO
+                            PermissionRequest.RESOURCE_VIDEO_CAPTURE -> android.Manifest.permission.CAMERA
+                            else -> null
+                        }
+                    }
+                    if (wanted.isEmpty()) { request.deny(); return }
+                    if (wanted.all { granted(ctx, it) }) {
+                        request.grant(request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }.toTypedArray())
+                    } else {
+                        h.permReq?.deny()
+                        h.permReq = request
+                        mediaAsk.launch(wanted.toTypedArray())
+                    }
+                }
             }
             loadUrl(svc.webUrl ?: "about:blank")
         }

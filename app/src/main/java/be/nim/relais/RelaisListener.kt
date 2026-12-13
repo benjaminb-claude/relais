@@ -19,6 +19,9 @@ class RelaisListener : NotificationListenerService() {
 
     /** Clés des notifs que le Relais a lui-même retirées (pour ne pas les prendre pour une lecture). */
     private val selfCancelled = HashSet<String>()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Dernier passage de chaque notif d'origine mise en sommeil (clé → heure). */
+    private val lastSeen = HashMap<String, Long>()
 
     override fun onListenerConnected() {
         instance = this
@@ -98,8 +101,8 @@ class RelaisListener : NotificationListenerService() {
         val added = Store.ingest(id, svc, title, isGroup, msgs)
 
         if (Prefs.replace.value) {
-            selfCancelled += sbn.key
-            try { cancelNotification(sbn.key) } catch (_: Exception) {}
+            val stillUnread = (Store.get(id)?.unread ?: 0) > 0
+            hideOriginal(sbn.key, id, keepWatching = stillUnread)
             if (added > 0 && !initial) Store.get(id)?.let { Notifier.show(this, it) }
             else if (initial) Store.get(id)?.takeIf { it.unread > 0 }?.let { Notifier.show(this, it, silent = true) }
         }
@@ -125,13 +128,50 @@ class RelaisListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * Retire la notif d'origine de la vue. Avec « Suivre les lectures » : mise en sommeil courte au lieu
+     * d'une suppression. Android la ressort à la fin du sommeil tant qu'elle existe encore ; si l'appli
+     * d'origine l'a retirée entre-temps (message lu sur le PC, etc.), elle ne revient pas → lu ailleurs.
+     */
+    private fun hideOriginal(key: String, id: String, keepWatching: Boolean) {
+        selfCancelled += key
+        if (!Prefs.syncReads.value || !keepWatching) {
+            lastSeen.remove(key)
+            try { cancelNotification(key) } catch (_: Exception) {}
+            return
+        }
+        val now = System.currentTimeMillis()
+        lastSeen[key] = now
+        try {
+            snoozeNotification(key, SNOOZE_MS)
+        } catch (_: Exception) {
+            try { cancelNotification(key) } catch (_: Exception) {}
+            return
+        }
+        handler.postDelayed({ checkGone(key, id, now) }, SNOOZE_MS + GRACE_MS)
+    }
+
+    private fun checkGone(key: String, id: String, since: Long) {
+        val last = lastSeen[key] ?: return
+        if (last != since) return // revenue entre-temps et remise en sommeil : toujours non lue
+        lastSeen.remove(key)
+        if (Store.live[id]?.key == key) Store.live[id]?.key = null
+        if ((Store.get(id)?.unread ?: 0) > 0) {
+            Store.markRead(id)
+            Notifier.cancel(this, id)
+        }
+    }
+
     fun cancelOriginal(key: String) {
         selfCancelled += key
+        lastSeen.remove(key)
         try { cancelNotification(key) } catch (_: Exception) {}
     }
 
     companion object {
         @Volatile var instance: RelaisListener? = null
+        private const val SNOOZE_MS = 3 * 60_000L
+        private const val GRACE_MS = 45_000L
 
         fun isEnabled(ctx: Context): Boolean {
             val flat = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false

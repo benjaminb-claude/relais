@@ -6,12 +6,13 @@
 - **Notifications** : Le Relais lit les notifs des applis officielles. Mode « Remplacer » : il retire la notif d'origine et affiche la sienne (zéro doublon).
 - **Conversation** : messages reçus + réponse rapide ; « Discussion complète » ouvre le client web officiel (WhatsApp Web, Messenger, Discord) dans l'appli.
 - **Ajouter à l'agenda** : proposition tirée des derniers messages, modifiable, écrite dans Google Agenda.
+- **Pièces jointes** : dans la discussion complète, galerie, fichiers et « Prendre une photo » ; micro et caméra autorisés pour le client web (messages vocaux).
+- **Lectures faites ailleurs (essai)** : en mode « Remplacer », les notifs d'origine sont mises en sommeil 3 min au lieu d'être supprimées ; si elles ne reviennent pas, le message a été lu ailleurs.
 - **Photos de profil** : récupérées dans les notifications (contact, groupe, participants), affichées à la place de l'initiale.
 
 L'APK est compilé par GitHub Actions à chaque modification et publié dans les *Releases*.
 
 ## À faire (idées en attente)
-- Lectures faites ailleurs (PC…) suivies aussi en mode « Remplacer les notifs ».
 - Vox et Arca : intégration complète (historique, pièces jointes) au lieu de passer par leurs notifs.
 - Garder les clients web chargés en arrière-plan (ouverture instantanée) et affiner leur affichage sur téléphone.
 - Brouillons conservés, historique des aperçus, verrouillage par empreinte.
