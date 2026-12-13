@@ -198,29 +198,36 @@ fun IconBtn(d: String, label: String, size: Dp = 40.dp, color: Color? = null, bg
     ) { LineIcon(d, color ?: p.txt2, 18.dp) }
 }
 
-/** Avatar à initiale, cerclé de la couleur du service, avec la pastille du service. */
+/** Avatar : photo de profil si on l'a, sinon l'initiale ; cerclé de la couleur du service, avec sa pastille. */
 @Composable
-fun Avatar(name: String, svc: Svc, size: Dp = 42.dp, group: Boolean = false, dim: Boolean = false) {
+fun Avatar(name: String, svc: Svc, size: Dp = 42.dp, group: Boolean = false, dim: Boolean = false, photo: String? = null, badge: Boolean = true) {
     val p = LocalPal.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val v by be.nim.relais.Avatars.version.collectAsState()
+    val img = remember(photo, v) { be.nim.relais.Avatars.get(ctx, photo) }
     val shape = if (group) RoundedCornerShape(12.dp) else CircleShape
     Box(Modifier.size(size)) {
         Box(
             Modifier.size(size).clip(shape).background(p.card2).border(2.dp, svc.c, shape),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            if (img != null) androidx.compose.foundation.Image(
+                img, null,
+                Modifier.size(size).padding(2.dp).clip(shape),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alpha = if (dim) .8f else 1f
+            ) else Text(
                 name.trim().firstOrNull()?.uppercase() ?: "?",
                 color = if (dim) p.muted else p.txt, fontFamily = Cinzel, fontWeight = FontWeight.Bold,
                 fontSize = (size.value * .38f).sp
             )
         }
-        Box(
+        if (badge) Box(
             Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp).size(14.dp).clip(CircleShape).background(p.bg)
                 .padding(2.dp).clip(CircleShape).background(svc.c)
         )
     }
 }
-
 
 /**
  * Interrupteur clair / sombre, le même qu'Aegis, Vox, Arca et Nexus : le curseur glisse,

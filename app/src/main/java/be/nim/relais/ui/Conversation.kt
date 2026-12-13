@@ -94,7 +94,7 @@ fun ConversationScreen(act: MainActivity, id: String) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconBtn(Ic.back, "Retour", 36.dp) { act.back() }
-                Avatar(c.title, c.svc, 36.dp, c.isGroup)
+                Avatar(c.title, c.svc, 36.dp, c.isGroup, photo = c.id)
                 Column(Modifier.weight(1f)) {
                     Text(c.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -171,7 +171,11 @@ fun ConversationScreen(act: MainActivity, id: String) {
 private fun Bubble(c: Conv, m: be.nim.relais.Msg) {
     val p = LocalPal.current
     val shape = if (m.me) RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp) else RoundedCornerShape(14.dp, 14.dp, 14.dp, 4.dp)
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (m.me) Alignment.CenterEnd else Alignment.CenterStart) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.me) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+        if (!m.me && c.isGroup) {
+            Avatar(m.sender, c.svc, 28.dp, photo = c.id + ":" + m.sender, badge = false)
+            Spacer(Modifier.size(6.dp))
+        }
         Column(
             Modifier.widthIn(max = 290.dp).clip(shape).background(if (m.me) p.bubbleMe else p.card)
                 .border(1.dp, if (m.me) p.goldLine else p.line, shape).padding(horizontal = 12.dp, vertical = 9.dp)

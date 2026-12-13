@@ -206,7 +206,7 @@ fun ConvRow(c: Conv, onClick: () -> Unit, onLong: () -> Unit) {
     ) {
         Box(Modifier.width(4.dp).height(64.dp).background(if (unread) p.goldFill else Color.Transparent))
         Spacer(Modifier.width(8.dp))
-        Avatar(c.title, c.svc, 40.dp, group = c.isGroup, dim = !unread)
+        Avatar(c.title, c.svc, 40.dp, group = c.isGroup, dim = !unread, photo = c.id)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -318,7 +318,7 @@ fun PreviewSheet(c: Conv, onDismiss: () -> Unit, onOpen: () -> Unit, onRead: () 
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(c.title, c.svc, 42.dp, c.isGroup)
+                Avatar(c.title, c.svc, 42.dp, c.isGroup, photo = c.id)
                 Column(Modifier.weight(1f)) {
                     Text(c.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(c.svc.label + if (c.unread > 0) " · ${c.unread} nouveau" + (if (c.unread > 1) "x" else "") else "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.muted)

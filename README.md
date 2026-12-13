@@ -6,6 +6,7 @@
 - **Notifications** : Le Relais lit les notifs des applis officielles. Mode « Remplacer » : il retire la notif d'origine et affiche la sienne (zéro doublon).
 - **Conversation** : messages reçus + réponse rapide ; « Discussion complète » ouvre le client web officiel (WhatsApp Web, Messenger, Discord) dans l'appli.
 - **Ajouter à l'agenda** : proposition tirée des derniers messages, modifiable, écrite dans Google Agenda.
+- **Photos de profil** : récupérées dans les notifications (contact, groupe, participants), affichées à la place de l'initiale.
 
 L'APK est compilé par GitHub Actions à chaque modification et publié dans les *Releases*.
 

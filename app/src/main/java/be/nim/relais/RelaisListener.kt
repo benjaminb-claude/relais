@@ -82,6 +82,19 @@ class RelaisListener : NotificationListenerService() {
                 }?.let { live.markRead = it }
         }
 
+        // Photos de profil : celle de la conversation (grande icône) et celle de chaque participant
+        try {
+            val people = style?.messages?.mapNotNull { it.person }?.distinctBy { it.name?.toString() } ?: emptyList()
+            people.forEach { pp ->
+                val nm = pp.name?.toString() ?: return@forEach
+                pp.icon?.loadDrawable(this)?.let { Avatars.save(this, "$id:$nm", it) }
+            }
+            val large = n.getLargeIcon()?.loadDrawable(this)
+            if (large != null) Avatars.save(this, id, large)
+            else if (!isGroup) people.firstOrNull()?.icon?.loadDrawable(this)?.let { Avatars.save(this, id, it) }
+        } catch (_: Exception) {
+        }
+
         val added = Store.ingest(id, svc, title, isGroup, msgs)
 
         if (Prefs.replace.value) {
