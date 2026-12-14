@@ -54,6 +54,10 @@ class RelaisListener : NotificationListenerService() {
         val rawTitle = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         if (rawTitle.startsWith("Bulles de discussion", true) || rawTitle.startsWith("Chat heads", true) || rawTitle.startsWith("Bubbles", true)) return
         if (svc == Svc.MESSENGER && style == null && n.category != Notification.CATEGORY_MESSAGE) return
+        // Notif au nom de l'appli elle-même (« WhatsApp : Recherche de nouveaux messages », sauvegarde…) : technique
+        if (svc.webUrl != null && style == null && rawTitle.equals(svc.label, true)) return
+        val rawText = (ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").lowercase()
+        if (listOf("recherche de nouveaux messages", "checking for new messages", "sauvegarde", "backup", "connexion en cours", "connecting").any { rawText.startsWith(it) }) return
         val title: String
         val isGroup: Boolean
         val msgs: List<Msg>

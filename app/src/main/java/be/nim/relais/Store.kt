@@ -63,7 +63,7 @@ object Store {
                 )
             }
             // Nettoyage : fausses conversations créées par les notifs techniques de Messenger
-            convs.value = out.filter { !it.title.startsWith("Bulles de discussion", true) }
+            convs.value = out.filter { !it.title.startsWith("Bulles de discussion", true) && !(it.svc.webUrl != null && it.title.equals(it.svc.label, true)) }
         } catch (_: Exception) {
         }
     }
