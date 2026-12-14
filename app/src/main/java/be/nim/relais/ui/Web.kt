@@ -87,10 +87,12 @@ private fun granted(ctx: Context, perm: String) =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null) {
+fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: String? = null, convId: String? = null) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     var loading by remember { mutableStateOf(true) }
+    /** Mode discussion : "ouverture" tant que la bonne discussion n'est pas affichée, puis "ok" (ou "liste" si introuvable). */
+    var chatState by remember { mutableStateOf(if (chat != null) "ouverture" else "") }
     val h = remember { WebHolder() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         var res = WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)
@@ -212,6 +214,35 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null) {
             loadUrl(startUrl?.takeIf { it.startsWith("https://") } ?: svc.webUrl ?: "about:blank")
         }
     }
+    // Mode discussion : ouvre la bonne conversation, cache la liste et adapte la page au téléphone
+    if (chat != null) DisposableEffect(web) {
+        val js = ChatMode.script(svc, chat, startUrl?.contains("/t/") == true)
+        var tries = 0
+        val loop = object : Runnable {
+            override fun run() {
+                web.evaluateJavascript(js) { r ->
+                    val st = r?.trim('"') ?: ""
+                    tries++
+                    val next = when {
+                        st == "ok" -> "ok"
+                        st == "absent" && tries > 25 -> "liste"
+                        else -> chatState.takeIf { it == "ok" } ?: "ouverture"
+                    }
+                    if (next != chatState) {
+                        chatState = next
+                        be.nim.relais.Journal.log(svc.label + " · discussion", "« $chat » : " + when (next) {
+                            "ok" -> "ouverte"; "liste" -> "introuvable dans la liste, liste affichée"; else -> "ouverture…"
+                        })
+                    }
+                }
+                web.postDelayed(this, if (chatState == "ok") 1_500 else 700)
+            }
+        }
+        web.postDelayed(loop, 600)
+        // La discussion est lue dans le vrai client : l'alerte du Relais et la notif d'origine disparaissent
+        convId?.let { be.nim.relais.RelaisListener.readElsewhere(ctx, it) }
+        onDispose { web.removeCallbacks(loop) }
+    }
     DisposableEffect(web) {
         // Un seul client web à la fois par messagerie (WhatsApp Web refuse deux fenêtres ouvertes)
         be.nim.relais.SyncService.instance?.pause(svc)
@@ -231,10 +262,23 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconBtn(Ic.back, "Retour", 36.dp) { act.back() }
-                Box(Modifier.size(10.dp).clip(CircleShape).background(svc.c))
-                Column(Modifier.weight(1f)) {
-                    Text(svc.label, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt)
-                    Text(if (loading) "Chargement…" else "Client web officiel", fontSize = 11.sp, color = p.muted)
+                if (chat != null) {
+                    Avatar(chat, svc, 36.dp, photo = convId, fallback = be.nim.relais.WebList.photoKey(svc, chat))
+                    Column(Modifier.weight(1f)) {
+                        Text(chat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(svc.label + " · " + when {
+                            loading || chatState == "ouverture" -> "ouverture…"
+                            chatState == "liste" -> "choisis la discussion"
+                            else -> "synchronisé"
+                        }, fontSize = 11.sp, color = p.muted)
+                    }
+                } else {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(svc.c))
+                    Column(Modifier.weight(1f)) {
+                        Text(svc.label, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.txt)
+                        Text(if (loading) "Chargement…" else "Client web officiel", fontSize = 11.sp, color = p.muted)
+                    }
                 }
                 IconBtn(Ic.reload, "Recharger", 36.dp) { web.reload() }
                 IconBtn(Ic.close, "Fermer", 36.dp) { act.home() }

@@ -180,11 +180,7 @@ fun HomeScreen(act: MainActivity) {
                         SectionTitle(title, list.count { it.unread > 0 }, open) { closed[key] = open }
                     }
                     if (open) items(list, key = { key + "_" + it.id }) { c ->
-                        ConvRow(c, onClick = {
-                            if (c.messages.isEmpty() && c.svc.webUrl != null)
-                                act.go(Screen.Web(c.svc, be.nim.relais.WebList.find(c.svc, c.title)?.href?.takeIf { it.isNotBlank() }))
-                            else act.go(Screen.Conversation(c.id))
-                        }, onLong = { preview = c.id })
+                        ConvRow(c, onClick = { act.openConv(c) }, onLong = { preview = c.id })
                     }
                 }
                 // Onglet d'une messagerie : toutes ses discussions, telles que le client web les affiche
@@ -201,11 +197,7 @@ fun HomeScreen(act: MainActivity) {
                                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.5.sp, color = p.muted)
                         }
                         items(wl, key = { "web_" + it.name }) { w ->
-                            WebConvRow(fs, w, onLong = { webPick = fs to w }) {
-                                val local = convs.firstOrNull { it.svc == fs && be.nim.relais.SyncService.norm(it.title) == be.nim.relais.SyncService.norm(w.name) }
-                                if (local != null) act.go(Screen.Conversation(local.id))
-                                else act.go(Screen.Web(fs, w.href.takeIf { it.isNotBlank() }))
-                            }
+                            WebConvRow(fs, w, onLong = { webPick = fs to w }) { act.openWeb(fs, w) }
                         }
                     }
                 }
@@ -222,7 +214,7 @@ fun HomeScreen(act: MainActivity) {
             if (c == null) preview = null else PreviewSheet(
                 c,
                 onDismiss = { preview = null },
-                onOpen = { preview = null; act.go(Screen.Conversation(c.id)) },
+                onOpen = { preview = null; act.openConv(c) },
                 onRead = { RelaisListener.markRead(ctx, c.id); preview = null },
                 onArchive = { RelaisListener.archive(ctx, c.id); preview = null },
                 onAgenda = { preview = null; agendaFor = c.id },
@@ -232,7 +224,7 @@ fun HomeScreen(act: MainActivity) {
             val kept = convs.firstOrNull { it.svc == ws && be.nim.relais.SyncService.norm(it.title) == be.nim.relais.SyncService.norm(w.name) }
             WebPickSheet(ws, w, kept,
                 onDismiss = { webPick = null },
-                onOpen = { webPick = null; act.go(Screen.Web(ws, w.href.takeIf { it.isNotBlank() })) },
+                onOpen = { webPick = null; act.openWeb(ws, w) },
                 onStar = { be.nim.relais.Store.addKept(ws, w.name, star = true, group = false) },
                 onGroup = { be.nim.relais.Store.addKept(ws, w.name, star = false, group = true) })
         }

@@ -24,8 +24,8 @@ import java.text.Normalizer
 
 /**
  * Synchro lu / non lu en continu : les clients web officiels (Messenger, WhatsApp, Discord) tournent en
- * coulisse, avec tes sessions. Chaque minute, Le Relais lit l'état de tes discussions et retire les
- * alertes de ce que tu as déjà lu ailleurs (PC, autre appareil…).
+ * coulisse, avec tes sessions. Dès que leur liste bouge (et au moins chaque minute), Le Relais relit l'état
+ * de tes discussions et retire les alertes de ce que tu as déjà lu ailleurs (PC, autre appareil…).
  */
 class SyncService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -49,6 +49,8 @@ class SyncService : Service() {
         Journal.log("Synchro", "service démarré")
         webSvcs().forEach { create(it) }
         handler.postDelayed(tick, 25_000)
+        // Première surveillance installée tôt, sans attendre la minute
+        handler.postDelayed({ views.values.forEach { it.evaluateJavascript(OBSERVE_JS, null) } }, 12_000)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -99,6 +101,7 @@ class SyncService : Service() {
             w.settings.loadWithOverviewMode = true
             w.webViewClient = WebDiag.Client(svc.label + " · coulisse")
             w.webChromeClient = WebDiag.Chrome(svc.label + " · coulisse")
+            w.addJavascriptInterface(Bridge(svc), "RelaisSync")
             w.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
             w.layout(0, 0, 1280, 900)
             w.onResume()
@@ -107,9 +110,31 @@ class SyncService : Service() {
             views[svc] = w
             loadedAt[svc] = System.currentTimeMillis()
             Journal.log(svc.label, "client web chargé en coulisse")
+            handler.postDelayed({ views[svc]?.evaluateJavascript(OBSERVE_JS, null) }, 15_000)
         } catch (e: Exception) {
             Journal.log(svc.label, "client web impossible à charger : ${e.message}")
         }
+    }
+
+    /** Appelé par la page dès que la liste des discussions bouge (message reçu, lu ailleurs…). */
+    private inner class Bridge(val svc: Svc) {
+        @android.webkit.JavascriptInterface
+        fun changed() { handler.post { quickCheck(svc) } }
+    }
+
+    private val lastQuick = HashMap<Svc, Long>()
+    private val pending = HashSet<Svc>()
+
+    /** Relecture immédiate (au plus toutes les 2 s) : c'est ce qui rend la synchro « instantanée ». */
+    private fun quickCheck(svc: Svc) {
+        val w = views[svc] ?: return
+        val wait = 2_000 - (System.currentTimeMillis() - (lastQuick[svc] ?: 0L))
+        if (wait > 0) {
+            if (pending.add(svc)) handler.postDelayed({ pending.remove(svc); quickCheck(svc) }, wait)
+            return
+        }
+        lastQuick[svc] = System.currentTimeMillis()
+        w.evaluateJavascript(script(svc)) { raw -> apply(svc, raw, quiet = true) }
     }
 
     private fun checkAll() {
@@ -120,12 +145,18 @@ class SyncService : Service() {
                 w.reload()
                 return@forEach
             }
+            w.evaluateJavascript(OBSERVE_JS, null)
             w.evaluateJavascript(script(svc)) { raw -> apply(svc, raw) }
         }
     }
 
-    private fun apply(svc: Svc, raw: String?) {
+    private val lastRaw = HashMap<Svc, String>()
+
+    private fun apply(svc: Svc, raw: String?, quiet: Boolean = false) {
         val s = try { JSONTokener(raw ?: "null").nextValue() as? String } catch (_: Exception) { null }
+        // Relecture déclenchée par la page : on ne traite (et ne note au journal) que ce qui a changé
+        if (quiet && (s == null || s == lastRaw[svc])) return
+        if (s != null) lastRaw[svc] = s
         if (s == null) { Journal.log(svc.label, "lecture impossible (page pas prête ?)"); return }
         val arr = try { JSONArray(s) } catch (_: Exception) { JSONArray() }
         if (arr.length() == 0) {
@@ -194,6 +225,9 @@ class SyncService : Service() {
         /** État de connexion de chaque client web : "ok", "login" (à connecter) ou "?" (vérification). */
         val status = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
         fun setStatus(svc: Svc, v: String) { status.value = status.value + (svc.id to v) }
+
+        /** Surveille la page : prévient Le Relais dès que quelque chose change (au plus toutes les 1,5 s). */
+        private const val OBSERVE_JS = "(function(){if(window.__relaisObs||!document.body)return;var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{RelaisSync.changed();}catch(e){}},1500);}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label']});window.__relaisObs=1;})()"
 
         private const val LOGIN_JS = "(function(){var u=location.href.toLowerCase();var t=(document.body?document.body.innerText:'').toLowerCase();return u.indexOf('login')>=0||t.indexOf('code qr')>=0||t.indexOf('scannez')>=0||t.indexOf('mot de passe')>=0||t.indexOf('password')>=0||t.indexOf('se connecter')>=0;})()"
 

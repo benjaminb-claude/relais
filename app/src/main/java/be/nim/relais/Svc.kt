@@ -25,6 +25,9 @@ enum class Svc(
 
     val c: Color get() = Color(color)
 
+    /** Discussions ouvertes directement dans le vrai client web (historique, envois, « vu », réactions…). */
+    val nativeWeb: Boolean get() = this == MESSENGER || this == WHATSAPP
+
     /** Pictogramme simplifié (chemin SVG 24×24, au trait), dans la DA du volet. */
     val glyph: String get() = when (this) {
         MESSENGER -> "M12 3c5 0 9 3.6 9 8s-4 8-9 8c-1 0-2-.1-3-.4L4 20l1.3-3.9C3.8 14.8 3 13 3 11c0-4.4 4-8 9-8z"

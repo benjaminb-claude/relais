@@ -16,7 +16,7 @@ import be.nim.relais.ui.WebScreen
 sealed class Screen {
     data object Home : Screen()
     data class Conversation(val id: String) : Screen()
-    data class Web(val svc: Svc, val url: String? = null) : Screen()
+    data class Web(val svc: Svc, val url: String? = null, val chat: String? = null, val convId: String? = null) : Screen()
     data object Settings : Screen()
     data object Journal : Screen()
 }
@@ -31,6 +31,28 @@ class MainActivity : ComponentActivity() {
     fun back() { if (stack.value.size > 1) stack.value = stack.value.dropLast(1) else finish() }
     fun home() { stack.value = listOf(Screen.Home) }
 
+    /** Ouvre une discussion : dans le vrai client web pour Messenger et WhatsApp, sinon dans les bulles du Relais. */
+    fun openConv(c: Conv) { go(convScreen(c)) }
+
+    /** Ouvre une discussion de la liste complète d'une messagerie. */
+    fun openWeb(svc: Svc, w: WebConv) {
+        val local = Store.convs.value.firstOrNull { it.svc == svc && SyncService.norm(it.title) == SyncService.norm(w.name) }
+        when {
+            svc.nativeWeb -> go(Screen.Web(svc, w.href.takeIf { it.isNotBlank() }, w.name, local?.id))
+            local != null -> go(Screen.Conversation(local.id))
+            else -> go(Screen.Web(svc, w.href.takeIf { it.isNotBlank() }))
+        }
+    }
+
+    private fun convScreen(c: Conv): Screen {
+        val href = WebList.find(c.svc, c.title)?.href?.takeIf { it.isNotBlank() }
+        return when {
+            c.svc.nativeWeb -> Screen.Web(c.svc, href, c.title, c.id)
+            c.messages.isEmpty() && c.svc.webUrl != null -> Screen.Web(c.svc, href)
+            else -> Screen.Conversation(c.id)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -43,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 when (val s = stack.value.last()) {
                     Screen.Home -> HomeScreen(this)
                     is Screen.Conversation -> ConversationScreen(this, s.id)
-                    is Screen.Web -> WebScreen(this, s.svc, s.url)
+                    is Screen.Web -> WebScreen(this, s.svc, s.url, s.chat, s.convId)
                     Screen.Settings -> SettingsScreen(this)
                     Screen.Journal -> be.nim.relais.ui.JournalScreen(this)
                 }
@@ -64,7 +86,7 @@ class MainActivity : ComponentActivity() {
     private fun handle(i: Intent?) {
         val id = i?.getStringExtra(EXTRA_CONV) ?: return
         i.removeExtra(EXTRA_CONV)
-        if (Store.get(id) != null) stack.value = listOf(Screen.Home, Screen.Conversation(id))
+        Store.get(id)?.let { c -> stack.value = listOf(Screen.Home, convScreen(c)) }
     }
 
     companion object {
