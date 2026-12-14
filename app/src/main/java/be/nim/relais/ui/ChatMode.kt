@@ -19,7 +19,7 @@ object ChatMode {
                 "#side,header[data-tab],[data-icon=\"chats-filled\"],[data-icon=\"chats-outline\"],[data-icon=\"status-refreshed\"]",
                 "#pane-side span[title]",
                 // WhatsApp Web n'a pas d'adresse par discussion : on « clique » sur la ligne, comme à la souris
-                "var row=hit.closest('[role=\"listitem\"],[role=\"row\"]')||hit;['mousedown','mouseup','click'].forEach(function(t){row.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window}));});"
+                "var rr=hit.getBoundingClientRect();var o={bubbles:true,cancelable:true,view:window,clientX:rr.left+5,clientY:rr.top+5,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){hit.dispatchEvent(t.indexOf('pointer')===0?new PointerEvent(t,o):new MouseEvent(t,o));});"
             )
             else -> listOf(
                 "[role=\"main\"]",
@@ -48,6 +48,7 @@ if(!good){
  for(var j=0;j<hs.length&&!hit;j++){var t=(hs[j].getAttribute('title')||hs[j].innerText||'').trim().toLowerCase();if(t===want)hit=hs[j];}
  for(var k=0;k<hs.length&&!hit;k++){var t2=(hs[k].getAttribute('title')||hs[k].innerText||'').trim().toLowerCase();if(t2&&(t2.indexOf(want)===0||want.indexOf(t2)===0))hit=hs[k];}
  if(!hit)return hs.length?'absent':'wait';
+ window.__relaisClicks=(window.__relaisClicks||0)+1;if(window.__relaisClicks>6)return 'absent';
  window.__relaisTried=Date.now();$open
  return 'opening';
 }
