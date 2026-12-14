@@ -22,3 +22,5 @@ L'APK est compilé par GitHub Actions à chaque modification et publié dans les
 - Garder les clients web chargés en arrière-plan (ouverture instantanée) et affiner leur affichage sur téléphone.
 - Brouillons conservés, historique des aperçus, verrouillage par empreinte.
 - Ajouter à l'agenda : rappel par défaut.
+- **Gros chantier « comme l'appli native » (Messenger, WhatsApp)** : le client web devient le cœur de chaque conversation (ouverture directe de la bonne discussion, mise en page téléphone, habillage Relais), une seule source de vérité lu/non lu partagée entre onglets, appareils et PC, les notifications servent seulement à alerter.
+- Afficher le statut des messages envoyés : envoyé, distribué, lu (« vu »), réactions, etc.
