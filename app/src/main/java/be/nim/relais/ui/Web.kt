@@ -221,21 +221,24 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
         val loop = object : Runnable {
             override fun run() {
                 web.evaluateJavascript(js) { r ->
-                    val st = r?.trim('"') ?: ""
+                    val st = try { org.json.JSONTokener(r ?: "null").nextValue() as? String } catch (_: Exception) { null } ?: ""
                     tries++
+                    if (st.startsWith("plein:")) be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page annulée (sinon page vide) : " + st.removePrefix("plein:"))
+                    if (st.startsWith("ok:")) be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page : " + st.removePrefix("ok:"))
                     val next = when {
-                        st == "ok" -> "ok"
+                        st.startsWith("ok") -> "ok"
+                        st.startsWith("plein") -> "plein"
                         st == "absent" && tries > 25 -> "liste"
-                        else -> chatState.takeIf { it == "ok" } ?: "ouverture"
+                        else -> chatState.takeIf { it == "ok" || it == "plein" } ?: "ouverture"
                     }
                     if (next != chatState) {
                         chatState = next
                         be.nim.relais.Journal.log(svc.label + " · discussion", "« $chat » : " + when (next) {
-                            "ok" -> "ouverte"; "liste" -> "introuvable dans la liste, liste affichée"; else -> "ouverture…"
+                            "ok" -> "ouverte"; "plein" -> "affichée en page complète"; "liste" -> "introuvable dans la liste, liste affichée"; else -> "ouverture…"
                         })
                     }
                 }
-                web.postDelayed(this, if (chatState == "ok") 1_500 else 700)
+                if (chatState != "plein") web.postDelayed(this, if (chatState == "ok") 1_500 else 700)
             }
         }
         web.postDelayed(loop, 600)
