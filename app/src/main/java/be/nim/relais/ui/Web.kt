@@ -224,7 +224,15 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
                     val st = try { org.json.JSONTokener(r ?: "null").nextValue() as? String } catch (_: Exception) { null } ?: ""
                     tries++
                     if (st.startsWith("plein:")) be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page annulée (sinon page vide) : " + st.removePrefix("plein:"))
-                    if (st.startsWith("ok:")) be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page : " + st.removePrefix("ok:"))
+                    if (st.startsWith("ok:")) {
+                        val parts = st.split(":", limit = 3)
+                        // Page mise en page plus large que l'écran : on grossit le texte d'autant pour qu'il reste lisible
+                        parts.getOrNull(1)?.toIntOrNull()?.let { w ->
+                            val z = (100 * w / 520).coerceIn(100, 230)
+                            if (web.settings.textZoom != z) web.settings.textZoom = z
+                        }
+                        parts.getOrNull(2)?.let { be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page : $it") }
+                    }
                     val next = when {
                         st.startsWith("ok") -> "ok"
                         st.startsWith("plein") -> "plein"

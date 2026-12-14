@@ -28,12 +28,17 @@ object WebDiag {
     }
 
     fun console(tag: String, m: ConsoleMessage) {
-        if (m.messageLevel() != ConsoleMessage.MessageLevel.ERROR && m.messageLevel() != ConsoleMessage.MessageLevel.WARNING) return
+        // Seules les vraies erreurs nous intéressent ; le bruit habituel des pages Meta/Discord est ignoré
+        if (m.messageLevel() != ConsoleMessage.MessageLevel.ERROR) return
+        val msg = m.message()
+        if (NOISE.any { msg.contains(it) }) return
         val n = (consoleCount[tag] ?: 0) + 1
         consoleCount[tag] = n
         if (n > 40) return
         Journal.log(tag, "console ${m.messageLevel().name.lowercase()} : ${m.message().take(220)} (${m.sourceId().substringAfterLast('/').take(40)}:${m.lineNumber()})")
     }
+
+    private val NOISE = listOf("Permissions-Policy", "Permissions policy", "Content Security Policy", "ErrorUtils", "PerformanceObserver")
 
     fun error(tag: String, req: WebResourceRequest, desc: String) {
         if (!req.isForMainFrame) return
