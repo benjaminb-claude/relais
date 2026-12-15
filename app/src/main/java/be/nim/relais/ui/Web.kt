@@ -258,7 +258,11 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
         web.postDelayed(loop, 600)
         // La discussion est lue dans le vrai client : l'alerte du Relais et la notif d'origine disparaissent
         convId?.let { be.nim.relais.RelaisListener.readElsewhere(ctx, it) }
-        onDispose { web.removeCallbacks(loop) }
+        be.nim.relais.RelaisListener.openChat = svc to chat
+        onDispose {
+            web.removeCallbacks(loop)
+            if (be.nim.relais.RelaisListener.openChat == svc to chat) be.nim.relais.RelaisListener.openChat = null
+        }
     }
     DisposableEffect(web) {
         // Un seul client web à la fois par messagerie (WhatsApp Web refuse deux fenêtres ouvertes)

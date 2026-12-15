@@ -115,6 +115,16 @@ class RelaisListener : NotificationListenerService() {
         val isRepost = Prefs.replace.value && lastSeen.containsKey(sbn.key)
         val added = if (isRepost) 0 else Store.ingest(id, svc, title, isGroup, msgs)
 
+        // Discussion ouverte à l'écran : tu la vois déjà, comme dans l'appli native → pas d'alerte, c'est lu
+        val viewing = openChat?.let { (s, t) -> s == svc && SyncService.norm(t) == SyncService.norm(title) } == true
+        if (viewing && !initial) {
+            cancelOriginal(sbn.key)
+            Store.markRead(id)
+            Notifier.cancel(this, id)
+            Journal.log(svc.label, "« $title » ouverte à l'écran : pas d'alerte")
+            return
+        }
+
         if (Prefs.replace.value) {
             val stillUnread = (Store.get(id)?.unread ?: 0) > 0
             // Messageries suivies par leur client web : la synchro passe par là, pas besoin de sommeil
@@ -191,6 +201,8 @@ class RelaisListener : NotificationListenerService() {
 
     companion object {
         @Volatile var instance: RelaisListener? = null
+        /** Discussion affichée en ce moment dans Le Relais (messagerie, nom). */
+        @Volatile var openChat: Pair<Svc, String>? = null
         private const val SNOOZE_MS = 3 * 60_000L
         private const val GRACE_MS = 45_000L
 

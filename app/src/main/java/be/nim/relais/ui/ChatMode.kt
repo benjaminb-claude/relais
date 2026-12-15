@@ -13,7 +13,7 @@ object ChatMode {
     const val WIDTH = 520
 
     /** Défait le mode discussion quand la page retourne en coulisse. */
-    const val RESET = "(function(){(window.__relaisHidden||[]).forEach(function(e){e.style.removeProperty('display')});['__relaisHidden','__relaisW','__relaisOff','__relaisLogged','__relaisTried','__relaisClicks'].forEach(function(k){window[k]=undefined});var m=document.querySelector('meta[name=viewport]');if(m)m.content='';document.documentElement.style.removeProperty('overflow-x');if(document.body)document.body.style.removeProperty('overflow-x');})()"
+    const val RESET = "(function(){(window.__relaisHidden||[]).forEach(function(e){e.style.removeProperty('display')});['__relaisHidden','__relaisW','__relaisOff','__relaisLogged','__relaisTried','__relaisClicks','__relaisSize','__relaisRz'].forEach(function(k){window[k]=undefined});var m=document.querySelector('meta[name=viewport]');if(m)m.content='';document.documentElement.style.removeProperty('overflow-x');if(document.body)document.body.style.removeProperty('overflow-x');window.dispatchEvent(new Event('resize'));})()"
 
     fun script(svc: Svc, name: String, path: String?, width: Int): String {
         val (main, hide, rows, open) = when (svc) {
@@ -41,6 +41,7 @@ var m=d.querySelector('meta[name=viewport]');if(!m){m=d.createElement('meta');m.
 var W=window.__relaisW||(window.__relaisW=$width);var C='width='+W+',user-scalable=no';
 if(m.content!==C)m.content=C;
 d.documentElement.style.setProperty('overflow-x','hidden','important');d.body.style.setProperty('overflow-x','hidden','important');if(window.scrollX)window.scrollTo(0,window.scrollY);
+var hh=innerWidth+'x'+innerHeight;if(window.__relaisSize!==hh||(window.__relaisRz||0)<4){window.__relaisSize=hh;window.__relaisRz=(window.__relaisRz||0)+1;window.dispatchEvent(new Event('resize'));}
 var main=d.querySelector('$main');
 var want=$q;
 var title='';if(main){var h=main.querySelector('header')||main;var ts=h.querySelectorAll('span[title],h1,h2,span[dir=\"auto\"]');for(var i=0;i<ts.length&&!title;i++){title=(ts[i].getAttribute('title')||ts[i].innerText||'').trim().toLowerCase();}}
