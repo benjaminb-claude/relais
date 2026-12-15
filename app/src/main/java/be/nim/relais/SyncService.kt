@@ -221,6 +221,8 @@ class SyncService : Service() {
             w.webViewClient = WebDiag.Client(svc.label + " · coulisse")
             w.webChromeClient = WebDiag.Chrome(svc.label + " · coulisse")
             w.evaluateJavascript(be.nim.relais.ui.ChatMode.RESET, null)
+            // Deuxième passage au cas où un dernier réglage de l'écran serait arrivé juste après
+            handler.postDelayed({ w.evaluateJavascript(be.nim.relais.ui.ChatMode.RESET, null) }, 1_500)
             w.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
             w.layout(0, 0, 1280, 900)
             w.onResume(); w.resumeTimers()

@@ -224,9 +224,12 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
         val path = startUrl?.let { android.net.Uri.parse(it).path?.trimEnd('/') }?.let { pth -> pth.indexOf("/t/").takeIf { it >= 0 }?.let { pth.substring(it) } }
         val js = ChatMode.script(svc, chat, path, sp.getInt("chatW_" + svc.id, ChatMode.WIDTH))
         var tries = 0
+        var alive = true
         val loop = object : Runnable {
             override fun run() {
+                if (!alive) return
                 web.evaluateJavascript(js) { r ->
+                    if (!alive) return@evaluateJavascript
                     val st = try { org.json.JSONTokener(r ?: "null").nextValue() as? String } catch (_: Exception) { null } ?: ""
                     tries++
                     if (st.startsWith("plein:")) be.nim.relais.Journal.log(svc.label + " · discussion", "mise en page annulée (sinon page vide) : " + st.removePrefix("plein:"))
@@ -253,7 +256,7 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
                         })
                     }
                 }
-                if (chatState != "plein") web.postDelayed(this, if (chatState == "ok") 1_500 else 700)
+                if (alive && chatState != "plein") web.postDelayed(this, if (chatState == "ok") 1_500 else 700)
             }
         }
         web.postDelayed(loop, 600)
@@ -261,6 +264,7 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
         convId?.let { be.nim.relais.RelaisListener.readElsewhere(ctx, it) }
         be.nim.relais.RelaisListener.openChat = svc to chat
         onDispose {
+            alive = false
             web.removeCallbacks(loop)
             if (be.nim.relais.RelaisListener.openChat == svc to chat) be.nim.relais.RelaisListener.openChat = null
         }
