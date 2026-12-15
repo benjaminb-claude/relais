@@ -220,7 +220,8 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
     }
     // Mode discussion : ouvre la bonne conversation, cache la liste et adapte la page au téléphone
     if (chat != null) DisposableEffect(web) {
-        val path = startUrl?.takeIf { it.contains("/t/") }?.let { android.net.Uri.parse(it).path?.trimEnd('/') }
+        // Repère « /t/<numéro> » : vaut aussi pour les discussions chiffrées (/messages/e2ee/t/…)
+        val path = startUrl?.let { android.net.Uri.parse(it).path?.trimEnd('/') }?.let { pth -> pth.indexOf("/t/").takeIf { it >= 0 }?.let { pth.substring(it) } }
         val js = ChatMode.script(svc, chat, path, sp.getInt("chatW_" + svc.id, ChatMode.WIDTH))
         var tries = 0
         val loop = object : Runnable {
