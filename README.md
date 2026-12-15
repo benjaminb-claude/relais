@@ -1,5 +1,8 @@
 # Le Relais (téléphone)
 
+> **En pause (15/12/2026).** Le client web retaillé pour le téléphone reste trop lent et trop fragile pour remplacer les applis natives. Piste à reprendre plus tard : Le Relais comme boîte unique d'alertes, qui ouvre la bonne discussion dans l'appli native.
+
+
 « Tous vos échanges, un seul Relais » : Messenger, WhatsApp, Discord, Vox et Arca dans une seule appli Android, avec la DA Onyx & Or d'Aegis, Vox et Arca (verre fumé, interrupteur clair/sombre).
 
 - **Boîte commune** : Groupes, Favoris, puis chaque messagerie ; catégories repliables avec badges ; appui long = aperçu sans « vu ».
