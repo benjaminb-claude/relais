@@ -23,4 +23,5 @@ L'APK est compilé par GitHub Actions à chaque modification et publié dans les
 - Brouillons conservés, historique des aperçus, verrouillage par empreinte.
 - Ajouter à l'agenda : rappel par défaut.
 - **Gros chantier « comme l'appli native » (Messenger, WhatsApp)** : le client web devient le cœur de chaque conversation (ouverture directe de la bonne discussion, mise en page téléphone, habillage Relais), une seule source de vérité lu/non lu partagée entre onglets, appareils et PC, les notifications servent seulement à alerter.
+- (fait 1.0.22) Discussion fixe (sans zoom ni glissement) et ouverture rapide (client de coulisse réutilisé, largeur retenue).
 - Afficher le statut des messages envoyés : envoyé, distribué, lu (« vu »), réactions, etc.

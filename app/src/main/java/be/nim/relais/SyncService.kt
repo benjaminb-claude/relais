@@ -89,7 +89,8 @@ class SyncService : Service() {
     private fun create(svc: Svc) {
         if (svc in paused || views.containsKey(svc)) return
         try {
-            val w = WebView(this)
+            // Contexte interchangeable : la même page peut être prêtée à l'écran (ouverture instantanée)
+            val w = WebView(android.content.MutableContextWrapper(this))
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
             w.settings.javaScriptEnabled = true
@@ -200,6 +201,35 @@ class SyncService : Service() {
             }
         }
         Journal.log(svc.label, "${state.size} discussions vues, $unreadThere non lues" + (if (cleared > 0) ", $cleared alerte(s) retirée(s)" else "") + " · $seenNames")
+    }
+
+    /** Prête le client déjà chargé et connecté à l'écran de discussion : pas de rechargement, ouverture rapide. */
+    fun borrow(svc: Svc, ctx: Context): WebView? {
+        val w = views.remove(svc) ?: return null
+        paused += svc
+        (w.context as? android.content.MutableContextWrapper)?.baseContext = ctx
+        Journal.log(svc.label, "client de coulisse prêté à l'écran")
+        return w
+    }
+
+    /** Récupère le client prêté : on défait la mise en page « discussion » et il reprend sa veille. */
+    fun giveBack(svc: Svc, w: WebView) {
+        handler.post {
+            (w.parent as? android.view.ViewGroup)?.removeView(w)
+            (w.context as? android.content.MutableContextWrapper)?.baseContext = this
+            w.settings.textZoom = 100
+            w.webViewClient = WebDiag.Client(svc.label + " · coulisse")
+            w.webChromeClient = WebDiag.Chrome(svc.label + " · coulisse")
+            w.evaluateJavascript(be.nim.relais.ui.ChatMode.RESET, null)
+            w.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
+            w.layout(0, 0, 1280, 900)
+            w.onResume(); w.resumeTimers()
+            paused -= svc
+            if (views.containsKey(svc)) { try { w.destroy() } catch (_: Exception) {}; return@post }
+            views[svc] = w
+            loadedAt[svc] = System.currentTimeMillis()
+            Journal.log(svc.label, "client rendu à la coulisse")
+        }
     }
 
     fun pause(svc: Svc) {

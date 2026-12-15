@@ -9,10 +9,13 @@ import org.json.JSONObject
  * c'est le vrai client officiel qui envoie, reçoit et marque comme lu.
  */
 object ChatMode {
-    /** Largeur de mise en page (px CSS) : assez pour que le client reste stable, assez étroit pour rester lisible. */
-    private const val WIDTH = 520
+    /** Largeur de départ (px CSS) ; Le Relais retient ensuite celle qui a marché pour chaque messagerie. */
+    const val WIDTH = 520
 
-    fun script(svc: Svc, name: String, direct: Boolean): String {
+    /** Défait le mode discussion quand la page retourne en coulisse. */
+    const val RESET = "(function(){(window.__relaisHidden||[]).forEach(function(e){e.style.removeProperty('display')});['__relaisHidden','__relaisW','__relaisOff','__relaisLogged','__relaisTried','__relaisClicks'].forEach(function(k){window[k]=undefined});var m=document.querySelector('meta[name=viewport]');if(m)m.content='';document.documentElement.style.removeProperty('overflow-x');if(document.body)document.body.style.removeProperty('overflow-x');})()"
+
+    fun script(svc: Svc, name: String, path: String?, width: Int): String {
         val (main, hide, rows, open) = when (svc) {
             Svc.WHATSAPP -> listOf(
                 "#main",
@@ -29,19 +32,21 @@ object ChatMode {
             )
         }
         // Messenger a une adresse par discussion : ouverte par son lien, c'est forcément la bonne
-        val byUrl = svc != Svc.WHATSAPP && direct
+        val byUrl = if (svc != Svc.WHATSAPP && path != null) JSONObject.quote(path) else "null"
         val q = JSONObject.quote(name.trim().lowercase())
         return """(function(){
 var d=document;if(!d.body)return 'wait';
 if(window.__relaisOff)return 'plein';
 var m=d.querySelector('meta[name=viewport]');if(!m){m=d.createElement('meta');m.name='viewport';d.head.appendChild(m);}
-var W=window.__relaisW||(window.__relaisW=$WIDTH);
-if(m.content!=='width='+W)m.content='width='+W;
+var W=window.__relaisW||(window.__relaisW=$width);var C='width='+W+',user-scalable=no';
+if(m.content!==C)m.content=C;
+d.documentElement.style.setProperty('overflow-x','hidden','important');d.body.style.setProperty('overflow-x','hidden','important');if(window.scrollX)window.scrollTo(0,window.scrollY);
 var main=d.querySelector('$main');
 var want=$q;
 var title='';if(main){var h=main.querySelector('header')||main;var ts=h.querySelectorAll('span[title],h1,h2,span[dir=\"auto\"]');for(var i=0;i<ts.length&&!title;i++){title=(ts[i].getAttribute('title')||ts[i].innerText||'').trim().toLowerCase();}}
 var good=main&&title&&(title===want||title.indexOf(want)===0||want.indexOf(title)===0);
-if(!good&&main&&$byUrl&&location.pathname.indexOf('/t/')>=0)good=true;
+var P=$byUrl;if(!good&&main&&P&&location.pathname.replace(/\/$/,'')===P)good=true;
+if(P&&!good&&location.pathname.replace(/\/$/,'')!==P){if(window.__relaisTried&&Date.now()-window.__relaisTried<2500)return 'opening';window.__relaisTried=Date.now();var al=d.querySelector('a[href*="'+P+'"]');if(al)al.click();else location.href='https://www.facebook.com'+P+'/';return 'opening';}
 if(!good){
  if(window.__relaisTried&&Date.now()-window.__relaisTried<2500)return 'opening';
  var hs=d.querySelectorAll('$rows');var hit=null;
@@ -53,7 +58,7 @@ if(!good){
  return 'opening';
 }
 var box=null;[].slice.call(d.querySelectorAll('[role="textbox"][contenteditable="true"],footer [contenteditable="true"]')).forEach(function(b){var rb=b.getBoundingClientRect();if(!box&&rb.width>60&&rb.height>0&&rb.left<innerWidth&&rb.right>0)box=b;});
-if(!box&&window.__relaisW<1300){window.__relaisW+=130;m.content='width='+window.__relaisW;return 'opening';}
+if(!box&&window.__relaisW<1300){window.__relaisW+=130;m.content='width='+window.__relaisW+',user-scalable=no';return 'opening';}
 var pane=main;if(box){var p=box;while(p.parentElement&&p.parentElement!==d.body&&p.getBoundingClientRect().height<innerHeight*0.6&&!p.parentElement.querySelector('$hide'))p=p.parentElement;pane=p;}
 var r0=pane.getBoundingClientRect();if(r0.width<50||r0.height<50)return 'opening';
 var hid=window.__relaisHidden||(window.__relaisHidden=[]);

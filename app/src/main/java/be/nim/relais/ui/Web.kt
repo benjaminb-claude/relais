@@ -90,7 +90,10 @@ private fun granted(ctx: Context, perm: String) =
 fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: String? = null, convId: String? = null) {
     val p = LocalPal.current
     val ctx = LocalContext.current
-    var loading by remember { mutableStateOf(true) }
+    // Discussion : on emprunte le client déjà chargé en coulisse (aucun rechargement)
+    val borrowed = remember(svc) { if (chat != null) be.nim.relais.SyncService.instance?.borrow(svc, act) else null }
+    val sp = remember { ctx.getSharedPreferences("relais", Context.MODE_PRIVATE) }
+    var loading by remember { mutableStateOf(borrowed == null) }
     /** Mode discussion : "ouverture" tant que la bonne discussion n'est pas affichée, puis "ok" (ou "liste" si introuvable). */
     var chatState by remember { mutableStateOf(if (chat != null) "ouverture" else "") }
     val h = remember { WebHolder() }
@@ -135,7 +138,7 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
         if (ok.isEmpty()) req.deny() else req.grant(ok.toTypedArray())
     }
     val web = remember(svc) {
-        WebView(act).apply {
+        (borrowed ?: WebView(act)).apply {
             // Sans ça, la page n'a pas de hauteur dans Compose et les applis web (100vh) s'affichent vides
             layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             CookieManager.getInstance().setAcceptCookie(true)
@@ -147,8 +150,9 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
             settings.userAgentString = DESKTOP_UA
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            settings.setSupportZoom(true)
-            settings.builtInZoomControls = true
+            // Discussion : page fixe (pas de zoom ni de glissement) ; client complet : zoom libre
+            settings.setSupportZoom(chat == null)
+            settings.builtInZoomControls = chat == null
             settings.displayZoomControls = false
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(android.graphics.Color.rgb(17, 17, 17))
@@ -211,12 +215,13 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
                     }
                 }
             }
-            loadUrl(startUrl?.takeIf { it.startsWith("https://") } ?: svc.webUrl ?: "about:blank")
+            if (borrowed == null) loadUrl(startUrl?.takeIf { it.startsWith("https://") } ?: svc.webUrl ?: "about:blank")
         }
     }
     // Mode discussion : ouvre la bonne conversation, cache la liste et adapte la page au téléphone
     if (chat != null) DisposableEffect(web) {
-        val js = ChatMode.script(svc, chat, startUrl?.contains("/t/") == true)
+        val path = startUrl?.takeIf { it.contains("/t/") }?.let { android.net.Uri.parse(it).path?.trimEnd('/') }
+        val js = ChatMode.script(svc, chat, path, sp.getInt("chatW_" + svc.id, ChatMode.WIDTH))
         var tries = 0
         val loop = object : Runnable {
             override fun run() {
@@ -228,6 +233,7 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
                         val parts = st.split(":", limit = 3)
                         // Page mise en page plus large que l'écran : on grossit le texte d'autant pour qu'il reste lisible
                         parts.getOrNull(1)?.toIntOrNull()?.let { w ->
+                            if (sp.getInt("chatW_" + svc.id, 0) != w) sp.edit().putInt("chatW_" + svc.id, w).apply()
                             val z = (100 * w / 520).coerceIn(100, 230)
                             if (web.settings.textZoom != z) web.settings.textZoom = z
                         }
@@ -256,11 +262,15 @@ fun WebScreen(act: MainActivity, svc: Svc, startUrl: String? = null, chat: Strin
     }
     DisposableEffect(web) {
         // Un seul client web à la fois par messagerie (WhatsApp Web refuse deux fenêtres ouvertes)
-        be.nim.relais.SyncService.instance?.pause(svc)
+        if (borrowed == null) be.nim.relais.SyncService.instance?.pause(svc)
         onDispose {
-            be.nim.relais.SyncService.instance?.resume(svc)
             CookieManager.getInstance().flush()
-            web.stopLoading(); web.destroy()
+            val sync = be.nim.relais.SyncService.instance
+            if (borrowed != null && sync != null) sync.giveBack(svc, web)
+            else {
+                sync?.resume(svc)
+                web.stopLoading(); web.destroy()
+            }
         }
     }
     androidx.activity.compose.BackHandler { if (web.canGoBack()) web.goBack() else act.back() }
