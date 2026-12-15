@@ -13,7 +13,7 @@ object ChatMode {
     const val WIDTH = 520
 
     /** Défait le mode discussion quand la page retourne en coulisse. */
-    const val RESET = "(function(){(window.__relaisHidden||[]).forEach(function(e){e.style.removeProperty('display')});var pn=window.__relaisPane;if(pn)['position','top','left','width','height','z-index','margin'].forEach(function(k){pn.style.removeProperty(k);});var mo=window.__relaisMetaOrig;var mm=document.querySelector('meta[name=viewport]');if(mm){if(mo===null||mo===undefined)mm.remove();else mm.content=mo;}['__relaisHidden','__relaisW','__relaisOff','__relaisLogged','__relaisTried','__relaisClicks','__relaisSize','__relaisRz','__relaisPane','__relaisMetaOrig','__relaisDone','__relaisFrom','__relaisNavs'].forEach(function(k){window[k]=undefined});document.documentElement.style.removeProperty('overflow-x');if(document.body)document.body.style.removeProperty('overflow-x');window.dispatchEvent(new Event('resize'));})()"
+    const val RESET = "(function(){(window.__relaisHidden||[]).forEach(function(e){e.style.removeProperty('display')});var pn=window.__relaisPane;if(pn)['position','top','left','width','height','z-index','margin'].forEach(function(k){pn.style.removeProperty(k);});document.documentElement.style.removeProperty('--header-height');var mo=window.__relaisMetaOrig;var mm=document.querySelector('meta[name=viewport]');if(mm){if(mo===null||mo===undefined)mm.remove();else mm.content=mo;}['__relaisHidden','__relaisW','__relaisOff','__relaisLogged','__relaisTried','__relaisClicks','__relaisSize','__relaisRz','__relaisPane','__relaisMetaOrig','__relaisDone','__relaisFrom','__relaisNavs','__relaisStickyAt'].forEach(function(k){window[k]=undefined});document.documentElement.style.removeProperty('overflow-x');if(document.body)document.body.style.removeProperty('overflow-x');window.dispatchEvent(new Event('resize'));})()"
 
     fun script(svc: Svc, name: String, path: String?, width: Int): String {
         val (main, hide, rows, open) = when (svc) {
@@ -72,6 +72,8 @@ d.querySelectorAll('$hide').forEach(function(t){if(pane.contains(t)||t.contains(
 var n=pane;while(n&&n!==d.body){n.style.setProperty('max-width','none','important');n.style.setProperty('min-width','0','important');n.style.setProperty('flex-grow','1','important');n=n.parentElement;}
 d.documentElement.style.setProperty('min-width','0','important');d.body.style.setProperty('min-width','0','important');
 var ps={position:'fixed',top:'0',left:'0',width:'100vw',height:innerHeight+'px',margin:'0'};for(var k2 in ps)pane.style.setProperty(k2,ps[k2],'important');
+d.documentElement.style.setProperty('--header-height','0px');
+if(!window.__relaisStickyAt||Date.now()-window.__relaisStickyAt>4000){window.__relaisStickyAt=Date.now();var pt=pane.getBoundingClientRect().top;[].slice.call(pane.querySelectorAll('div,header')).forEach(function(e){var cs=getComputedStyle(e);if((cs.position==='sticky'||cs.position==='fixed')&&parseFloat(cs.top)>0&&parseFloat(cs.top)<=200)e.style.setProperty('top','0px','important');});}
 var r1=pane.getBoundingClientRect();
 if(r1.width<100||r1.height<100||r1.right<10||r1.left>innerWidth-10){
  hid.forEach(function(e){e.style.removeProperty('display');});window.__relaisHidden=[];window.__relaisOff=1;['position','top','left','width','height','z-index','margin'].forEach(function(k){pane.style.removeProperty(k);});window.__relaisPane=null;if(window.__relaisMetaOrig===null)m.remove();else m.content=window.__relaisMetaOrig;
